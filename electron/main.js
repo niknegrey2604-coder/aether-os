@@ -189,19 +189,35 @@ function findVoiceStudio() {
   return candidates.find((p) => p && fs.existsSync(p)) || "";
 }
 
+let island = { x: null, y: null, vertical: false, hover: false };
+let dragging = false;
+
+function pillSize() {
+  if (island.vertical) return { w: 72, h: 268 };
+  return { w: 318, h: 68 };
+}
+
 function placeWindow(mode) {
   if (!win) return;
   const display = screen.getPrimaryDisplay().workArea;
-  const sizes = {
-    pill: { w: 292, h: 52 },
-    music: { w: 980, h: 380 },
-    panel: { w: 1040, h: 680 },
-    settings: { w: 1040, h: 700 }
-  };
-  const size = sizes[mode] || sizes.pill;
-  const x = Math.round(display.x + (display.width - size.w) / 2);
-  const y = mode === "pill" ? display.y + 8 : display.y + 8;
-  win.setBounds({ x, y, width: size.w, height: size.h });
+  if (mode === "pill") {
+    const size = pillSize();
+    let x = island.x;
+    let y = island.y;
+    if (x == null || y == null) {
+      x = Math.round(display.x + (display.width - size.w) / 2);
+      y = display.y + 8;
+    }
+    x = Math.max(display.x, Math.min(x, display.x + display.width - size.w));
+    y = Math.max(display.y, Math.min(y, display.y + display.height - size.h));
+    win.setBounds({ x, y, width: size.w, height: size.h });
+    return;
+  }
+  const width = Math.min(740, display.width - 40);
+  const height = Math.min(620, display.height - 40);
+  const x = Math.round(display.x + (display.width - width) / 2);
+  const y = display.y + 10;
+  win.setBounds({ x, y, width, height });
 }
 
 function createWindow() {
@@ -215,6 +231,7 @@ function createWindow() {
     skipTaskbar: false,
     hasShadow: false,
     backgroundColor: "#00000000",
+    backgroundMaterial: "acrylic",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -225,6 +242,11 @@ function createWindow() {
   win.setAlwaysOnTop(true, "screen-saver");
   win.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
   placeWindow("pill");
+  let collapseArmed = false;
+  win.on("focus", () => { collapseArmed = true; });
+  win.on("blur", () => {
+    collapseArmed = false;
+  });
   win.on("closed", () => { logLine("window closed"); win = null; });
   win.webContents.on("render-process-gone", (_e, details) => logLine("renderer gone " + JSON.stringify(details)));
   win.webContents.on("did-fail-load", (_e, code, desc) => logLine("load fail " + code + " " + desc));
@@ -407,9 +429,18 @@ app.whenReady().then(() => {
   tray.on("click", () => { if (win) win.show(); });
 
   clipTimer = setInterval(pushClip, 700);
+  setInterval(() => {
+    if (!win) return;
+    const p = screen.getCursorScreenPoint();
+    const b = win.getBounds();
+    win.webContents.send("cursor", { x: p.x, y: p.y, bx: b.x, by: b.y });
+  }, 40);
 
   globalShortcut.register("Alt+Space", () => {
     if (win) win.webContents.send("hotkey", "search");
+  });
+  globalShortcut.register("Alt+Shift+A", () => {
+    if (win) win.webContents.send("hotkey", "listen");
   });
   globalShortcut.register("Control+Shift+X", () => {
     agentAbort = true;
@@ -425,8 +456,114 @@ app.whenReady().then(() => {
     if (state.settings.t9) startT9Hook(); else stopT9Hook();
     return state;
   });
-  ipcMain.handle("window:mode", (_e, mode) => { placeWindow(mode); return true; });
+  ipcMain.handle("window:mode", (_e, mode) => { placeWindow(mode); return { vertical: island.vertical }; });
+  let dragTimer = null;
+  ipcMain.on("window:drag-start", () => {
+    logLine("drag-start");
+    if (!win) return;
+    dragging = true;
+    const start = screen.getCursorScreenPoint();
+    const origin = win.getBounds();
+    if (dragTimer) clearInterval(dragTimer);
+    dragTimer = setInterval(() => {
+      if (!win) return;
+      const p = screen.getCursorScreenPoint();
+      const display = screen.getPrimaryDisplay().workArea;
+      const x = Math.max(display.x, Math.min(origin.x + p.x - start.x, display.x + display.width - origin.width));
+      const y = Math.max(display.y, Math.min(origin.y + p.y - start.y, display.y + display.height - origin.height));
+      win.setPosition(x, y);
+    }, 16);
+  });
+  ipcMain.on("window:drag", (_e, delta) => {
+    if (!win || dragTimer) return;
+    dragging = true;
+    const b = win.getBounds();
+    win.setPosition(b.x + (delta.dx || 0), b.y + (delta.dy || 0));
+  });
+  ipcMain.handle("window:drag-end", () => {
+    dragging = false;
+    logLine("drag-end");
+    if (dragTimer) { clearInterval(dragTimer); dragTimer = null; }
+    if (!win) return { vertical: island.vertical };
+    const b = win.getBounds();
+    const display = screen.getPrimaryDisplay().workArea;
+    const nearLeft = b.x <= display.x + 90;
+    const nearRight = b.x + b.width >= display.x + display.width - 90;
+    island.vertical = nearLeft || nearRight;
+    island.x = island.vertical && nearRight ? display.x + display.width - pillSize().w : b.x;
+    island.y = b.y;
+    if (island.vertical && nearLeft) island.x = display.x + 4;
+    placeWindow("pill");
+    return { vertical: island.vertical, x: island.x, y: island.y };
+  });
+  ipcMain.handle("window:hover", (_e, hover) => {
+    island.hover = Boolean(hover);
+    if (win && !dragging) {
+      const b = win.getBounds();
+      if (b.height < 120 || island.vertical) placeWindow("pill");
+    }
+    return true;
+  });
+  ipcMain.handle("mic:status", async () => {
+    const res = await runPs(`
+$root = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\microphone'
+$busy = $false
+Get-ChildItem $root -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+  $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+  if ($p.LastUsedTimeStart -gt 0 -and $p.LastUsedTimeStop -eq 0) { $busy = $true }
+}
+if ($busy) { '1' } else { '0' }
+`, 8000);
+    return { active: String(res.out).trim() === "1" };
+  });
+  ipcMain.handle("voice:speak", async (_e, text) => {
+    const phrase = String(text || "").slice(0, 500);
+    const file = path.join(os.tmpdir(), "aether-altron.mp3");
+    const py = "C:\\Users\\User\\AppData\\Local\\Programs\\Python\\Python313\\python.exe";
+    const spoken = await new Promise((resolve) => {
+      execFile(py, ["-m", "edge_tts", "--voice", "ru-RU-DmitryNeural", "--text", phrase, "--write-media", file], { windowsHide: true, timeout: 20000 }, (err) => resolve(!err && fs.existsSync(file)));
+    });
+    if (spoken) return { audio: "data:audio/mpeg;base64," + fs.readFileSync(file).toString("base64") };
+    const safe = phrase.replace(/'/g, "");
+    await runPs(`Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SelectVoice('Microsoft Irina Desktop'); $s.Speak('${safe}')`, 20000);
+    return { audio: "" };
+  });
+  ipcMain.handle("voice:listen", async () => {
+    const unpacked = (file) => file.replace("app.asar", "app.asar.unpacked");
+    const modelDir = unpacked(path.join(__dirname, "..", "models", "vosk-model-small-ru-0.22"));
+    const py = "C:\\Users\\User\\AppData\\Local\\Programs\\Python\\Python313\\python.exe";
+    if (!fs.existsSync(modelDir)) return { ok: false, text: "", error: "Модель распознавания ещё не установлена" };
+    const text = await new Promise((resolve) => {
+      execFile(py, [unpacked(path.join(__dirname, "listen.py")), modelDir, "7"], { windowsHide: true, timeout: 20000 }, (err, stdout, stderr) => {
+        if (err) resolve("");
+        else resolve(String(stdout || "").trim());
+      });
+    });
+    return { ok: true, text };
+  });
+  ipcMain.handle("mouse:demo", async (_e, action) => {
+    const display = screen.getPrimaryDisplay().bounds;
+    const point = screen.getCursorScreenPoint();
+    if (action === "center") return runAgentStep({ type: "move", x: display.x + display.width / 2, y: display.y + display.height / 2 });
+    if (action === "left") return runAgentStep({ type: "move", x: Math.max(0, point.x - 180), y: point.y });
+    if (action === "right") return runAgentStep({ type: "move", x: point.x + 180, y: point.y });
+    if (action === "up") return runAgentStep({ type: "move", x: point.x, y: Math.max(0, point.y - 140) });
+    if (action === "down") return runAgentStep({ type: "move", x: point.x, y: point.y + 140 });
+    if (action === "click") return runAgentStep({ type: "click", x: point.x, y: point.y });
+    if (action === "circle") {
+      const cx = point.x;
+      const cy = point.y;
+      for (let i = 0; i <= 16; i++) {
+        if (agentAbort) break;
+        const a = (Math.PI * 2 * i) / 16;
+        await runAgentStep({ type: "move", x: cx + Math.cos(a) * 80, y: cy + Math.sin(a) * 80 });
+      }
+      return { ok: true };
+    }
+    return { ok: false };
+  });
   ipcMain.handle("window:hide", () => { if (win) win.hide(); return true; });
+  ipcMain.handle("app:quit", () => { app.quit(); return true; });
   ipcMain.handle("clip:copy", (_e, text) => { clipboard.writeText(String(text || "")); lastClip = String(text || ""); return true; });
   ipcMain.handle("clip:clear", () => { state.clipboard = []; saveState(state); return state.clipboard; });
   ipcMain.handle("open:url", (_e, url) => shell.openExternal(String(url)));
@@ -508,6 +645,73 @@ app.whenReady().then(() => {
       memUsed: Math.round((total - free) / 1024 / 1024 / 1024 * 10) / 10,
       memTotal: Math.round(total / 1024 / 1024 / 1024 * 10) / 10
     };
+  });
+  ipcMain.handle("lyrics:get", async (_e, payload) => {
+    const title = encodeURIComponent(payload?.title || "");
+    const artist = encodeURIComponent(payload?.artist || "");
+    if (!title) return { found: false, text: "" };
+    const res = await fetch(`https://lrclib.net/api/get?track_name=${title}&artist_name=${artist}`);
+    if (!res.ok) return { found: false, text: "" };
+    const data = await res.json();
+    const text = data.syncedLyrics || data.plainLyrics || "";
+    return { found: Boolean(text), text };
+  });
+  ipcMain.handle("news:get", async () => {
+    const res = await fetch("https://news.google.com/rss?hl=ru&gl=RU&ceid=RU:ru");
+    const xml = await res.text();
+    const items = [...xml.matchAll(/<item><title>(.*?)<\/title><link>(.*?)<\/link>[\s\S]*?<pubDate>(.*?)<\/pubDate>/g)].slice(0, 20).map((m) => ({
+      title: m[1].replace(/<!\[CDATA\[|\]\]>/g, ""),
+      link: m[2],
+      date: m[3]
+    }));
+    return items;
+  });
+  ipcMain.handle("net:status", async () => {
+    const wifi = await runPs("netsh wlan show interfaces", 6000);
+    const text = wifi.out || "";
+    const ssid = (text.match(/^\s*SSID\s*:\s*(.+)$/m) || [])[1] || "";
+    const stateText = (text.match(/^\s*(State|Состояние)\s*:\s*(.+)$/m) || [])[2] || "";
+    return { wifi: ssid.trim(), state: stateText.trim(), online: require("dns").promises ? true : true };
+  });
+  ipcMain.handle("brightness:set", async (_e, value) => {
+    const level = Math.max(0, Math.min(100, Number(value) || 0));
+    return runPs(`(Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods).WmiSetBrightness(1, ${level})`, 6000);
+  });
+  ipcMain.handle("power:action", async (_e, action) => {
+    if (action === "lock") return runPs("rundll32.exe user32.dll,LockWorkStation", 4000);
+    if (action === "sleep") return runPs("rundll32.exe powrprof.dll,SetSuspendState 0,1,0", 4000);
+    if (action === "reboot") return runPs("shutdown /r /t 5", 4000);
+    if (action === "shutdown") return runPs("shutdown /s /t 5", 4000);
+    if (action === "cancel") return runPs("shutdown /a", 4000);
+    return { ok: false };
+  });
+  ipcMain.handle("shot:save", async () => {
+    const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 1920, height: 1080 } });
+    const shot = sources[0];
+    if (!shot) return { ok: false };
+    const image = shot.thumbnail;
+    clipboard.writeImage(image);
+    const dir = path.join(app.getPath("pictures"), "Aether");
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `shot-${Date.now()}.png`);
+    fs.writeFileSync(file, image.toPNG());
+    return { ok: true, file };
+  });
+  ipcMain.handle("clip:plain", async () => {
+    const text = clipboard.readText();
+    clipboard.writeText(text);
+    return text;
+  });
+  ipcMain.handle("settings:open", async (_e, page) => {
+    const map = {
+      wifi: "ms-settings:network-wifi",
+      bluetooth: "ms-settings:bluetooth",
+      vpn: "ms-settings:network-vpn",
+      sound: "ms-settings:sound",
+      display: "ms-settings:display"
+    };
+    if (map[page]) await shell.openExternal(map[page]);
+    return true;
   });
   ipcMain.handle("dialog:save", async () => {
     const result = await dialog.showSaveDialog(win, { defaultPath: "aether-backup.json" });
