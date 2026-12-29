@@ -1,58 +1,60 @@
 {
   "name": "aether-os",
-  "version": "1.2.0",
-  "description": "Aether OS — динамический остров, музыка, буфер, T9, Альтрон и голосовая студия",
+  "version": "2.0.0",
+  "description": "Aether OS — динамический остров и голосовой ассистент Альтрон",
   "main": "electron/main.js",
   "author": "Aether OS",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dev": "electron .",
-    "build": "electron-builder --win nsis portable --x64",
-    "build:linux": "electron-builder --linux AppImage --x64"
+    "helper": "scripts\\build-helper.cmd",
+    "test": "node scripts/test.js",
+    "build": "npm run helper && node scripts/fetch-model.js && electron-builder --win nsis --x64 --publish never"
   },
   "build": {
     "appId": "os.aether.desktop",
     "productName": "Aether OS",
     "directories": {
-      "output": "dist"
+      "output": "dist2"
     },
     "asarUnpack": [
-      "electron/listen.py",
-      "models/**/*"
+      "electron/aether-helper.exe",
+      "node_modules/sherpa-onnx-win-x64/**"
+    ],
+    "extraResources": [
+      {
+        "from": "models/asr",
+        "to": "asr"
+      }
     ],
     "files": [
       "electron/**/*",
       "renderer/**/*",
-      "models/**/*",
       "package.json"
     ],
     "win": {
       "target": [
-        "nsis",
-        "portable"
-      ]
+        "nsis"
+      ],
+      "icon": "renderer/icon.png"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "shortcutName": "Aether OS",
-      "artifactName": "AetherOS-Setup-${version}.exe"
+      "artifactName": "AetherOS-Setup.exe"
     },
-    "portable": {
-      "artifactName": "AetherOS-Portable-${version}.exe"
-    },
-    "linux": {
-      "target": [
-        "AppImage"
-      ],
-      "category": "Utility",
-      "artifactName": "AetherOS-${version}-${arch}.${ext}"
-    }
+    "compression": "normal"
   },
   "devDependencies": {
     "electron": "^39.2.7",
-    "electron-builder": "^26.0.12"
+    "electron-builder": "^26.0.12",
+    "lucide-static": "^1.96.0",
+    "qrcode-generator": "^2.0.4"
+  },
+  "dependencies": {
+    "msedge-tts": "^2.1.1",
+    "sherpa-onnx-node": "^2.0.4"
   }
 }

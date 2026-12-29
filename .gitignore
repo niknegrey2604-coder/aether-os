@@ -1,6 +1,11 @@
 node_modules/
 dist/
-docs/*.png
-docs/video/
+docs/
 models/
 *.log
+android/.gradle/
+android/app/build/
+*.jks
+*.apk
+dist2/
+electron/aether-helper.exe

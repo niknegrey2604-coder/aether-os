@@ -1,60 +1,56 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Aether OS — скачать</title>
-  <style>
-    :root { color-scheme: dark; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100vh; font-family: "Segoe UI", sans-serif; color: #f5f5f7;
-      background: radial-gradient(circle at top, #243044, #09090b 55%);
-    }
-    main { max-width: 920px; margin: 0 auto; padding: 48px 20px 80px; }
-    .pill {
-      width: 280px; margin: 0 auto 28px; height: 52px; border-radius: 26px; background: #111114;
-      display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
-      box-shadow: 0 10px 30px rgba(0,0,0,.35);
-    }
-    h1 { text-align: center; font-size: 48px; margin: 0 0 8px; }
-    .lead { text-align: center; color: #c4c4cc; margin-bottom: 28px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
-    a.card, .card {
-      display: block; text-decoration: none; color: inherit; background: rgba(255,255,255,.06);
-      border: 1px solid rgba(255,255,255,.1); border-radius: 20px; padding: 18px;
-      backdrop-filter: blur(18px);
-    }
-    a.card:hover { background: rgba(255,255,255,.12); }
-    .card b { display: block; font-size: 20px; margin-bottom: 6px; }
-    .muted { color: #a1a1aa; font-size: 14px; line-height: 1.45; }
-    .note { margin-top: 22px; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Aether OS — скачать для Windows и Android</title>
+<meta name="description" content="Динамический остров и голосовой ассистент Альтрон для Windows и Android." />
+<link rel="icon" href="renderer/icon.png" />
+<style>
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;font:16px/1.5 "Segoe UI",system-ui,sans-serif;color:#f4f5fa;background:radial-gradient(800px 500px at 15% 0,#3b2f9a88,transparent),radial-gradient(700px 500px at 90% 20%,#0e749088,transparent),#0b0c14}
+main{max-width:980px;margin:auto;padding:56px 20px 60px;text-align:center}
+.logo{width:84px;height:84px;filter:drop-shadow(0 12px 30px #6d5cff88)}
+h1{font-size:clamp(40px,8vw,68px);letter-spacing:-.03em;line-height:1.1;margin:18px 0 12px}
+.lead{color:#b4b8cc;font-size:19px;max-width:620px;margin:0 auto 32px}
+.dl{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.dl a{display:flex;flex-direction:column;align-items:flex-start;min-width:230px;padding:14px 22px;border-radius:18px;color:#fff;text-decoration:none;background:#ffffff12;border:1px solid #ffffff22;transition:transform .2s,background .2s}
+.dl a:hover{transform:translateY(-3px);background:#ffffff20}
+.dl a.main{background:linear-gradient(135deg,#7c6cff,#2bb8f5);border-color:transparent;box-shadow:0 12px 34px #6d5cff66;order:-1}
+.dl b{font-size:18px}.dl span{font-size:13px;opacity:.8}
+.shot{width:100%;max-width:860px;margin:48px auto 36px;border-radius:30px;display:block;box-shadow:0 30px 80px #000a}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;text-align:left}
+.grid div{padding:20px;border-radius:20px;background:#ffffff0c;border:1px solid #ffffff18}
+.grid p,footer{color:#a5a9bf;font-size:14.5px}
+footer{margin-top:40px}footer a{color:#c9ccff}
+</style>
 </head>
 <body>
-  <main>
-    <div class="pill"><span>◉ ◉</span><b>Aether</b><span>−1°</span></div>
-    <h1>Aether OS</h1>
-    <p class="lead">Остров, музыка, буфер обмена, T9 и Альтрон. Скачайте сборку и запустите её на Windows.</p>
-    <div class="grid">
-      <a class="card" href="https://github.com/niknegrey2604-coder/aether-os/releases/download/v1.2.0/AetherOS-Setup-1.2.0.exe">
-        <b>Windows</b>
-        <span class="muted">Установщик AetherOS-Setup-1.2.0.exe</span>
-      </a>
-      <a class="card" href="https://github.com/niknegrey2604-coder/aether-os/releases/download/v1.2.0/AetherOS-Portable-1.2.0.exe">
-        <b>Windows portable</b>
-        <span class="muted">Запуск без установки</span>
-      </a>
-      <a class="card" href="https://github.com/niknegrey2604-coder/aether-os/releases/latest">
-        <b>GitHub</b>
-        <span class="muted">Страница релиза и кнопка скачивания</span>
-      </a>
-      <a class="card" href="https://github.com/debpalash/VoiceStudio/releases/download/v0.6.3/VoiceStudio-0.6.3-win-x64.exe">
-        <b>VoiceStudio</b>
-        <span class="muted">Официальный установщик студии 0.6.3 для Windows</span>
-      </a>
-    </div>
-    <p class="muted note">Сборка не подписана сертификатом, поэтому Windows может показать SmartScreen. Нажмите «Подробнее» → «Выполнить в любом случае». Linux, macOS и Android в этом релизе не собраны: на этом компьютере получилась рабочая Windows-версия.</p>
-  </main>
+<main>
+<img class="logo" src="renderer/icon.png" alt="" />
+<h1>Aether OS</h1>
+<p class="lead">Динамический остров, музыка, виджеты и голосовой ассистент Альтрон, который управляет компьютером.</p>
+<div class="dl">
+<a id="win" href="https://github.com/niknegrey2604-coder/aether-os/releases/latest/download/AetherOS-Setup.exe"><b>Скачать для Windows</b><span>Windows 10 и 11, 64-бит</span></a>
+<a id="and" href="https://github.com/niknegrey2604-coder/aether-os/releases/latest/download/AetherOS.apk"><b>Скачать для Android</b><span>APK, Android 8 и новее</span></a>
+<a id="web" href="renderer/"><b>Открыть в браузере</b><span>iPhone, Mac, Linux — без установки</span></a>
+</div>
+<img class="shot" src="site/preview.jpg" alt="Интерфейс Aether OS" />
+<div class="grid">
+<div><b>Голосовой Альтрон</b><p>Двигает курсор, нажимает кнопки, печатает текст, открывает программы и сайты. Речь на Windows распознаётся без интернета.</p></div>
+<div><b>Живой остров</b><p>Перетаскивается куда угодно, у края экрана становится вертикальным. 22 персонажа и питомцы, гуляющие по экрану.</p></div>
+<div><b>Музыка</b><p>Управление любым плеером, тексты песен, радио и поиск в восьми музыкальных сервисах.</p></div>
+<div><b>Инструменты</b><p>История буфера, скриншоты, распознавание текста с экрана, запись экрана, пипетка и диктовка.</p></div>
+<div><b>Виджеты и погода</b><p>Часы, таймер, заметки, список дел, нагрузка системы и подробный прогноз на неделю.</p></div>
+<div><b>ИИ-чат</b><p>Бесплатные облачные модели, локальная Ollama или ваш собственный API-ключ.</p></div>
+</div>
+<footer>
+<p>Если Windows покажет предупреждение SmartScreen, нажмите «Подробнее» → «Выполнить в любом случае». На Android разрешите установку из этого источника.</p>
+<p style="margin-top:10px"><a href="https://github.com/niknegrey2604-coder/aether-os">Исходный код на GitHub</a></p>
+</footer>
+</main>
+<script>
+var ua=navigator.userAgent,id=/Android/i.test(ua)?"and":/Windows/i.test(ua)?"win":"web";document.getElementById(id).className="main";
+</script>
 </body>
 </html>

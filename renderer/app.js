@@ -1,600 +1,483 @@
-const SERVICES = [
-  { id: "ytm", name: "YouTube Music", color: "#ff0033", home: "https://music.youtube.com", search: "https://music.youtube.com/search?q=" },
-  { id: "yt", name: "YouTube", color: "#ff0000", home: "https://www.youtube.com", search: "https://www.youtube.com/results?search_query=" },
-  { id: "ya", name: "Яндекс Музыка", color: "#ffcc00", home: "https://music.yandex.ru", search: "https://music.yandex.ru/search?text=" },
-  { id: "sp", name: "Spotify", color: "#1db954", home: "https://open.spotify.com", search: "https://open.spotify.com/search/" },
-  { id: "vk", name: "VK Музыка", color: "#0077ff", home: "https://vk.com/audio", search: "https://vk.com/audio?q=" },
-  { id: "sc", name: "SoundCloud", color: "#ff5500", home: "https://soundcloud.com", search: "https://soundcloud.com/search?q=" },
-  { id: "dz", name: "Deezer", color: "#a238ff", home: "https://www.deezer.com", search: "https://www.deezer.com/search/" },
-  { id: "am", name: "Apple Music", color: "#fa2d48", home: "https://music.apple.com", search: "https://music.apple.com/search?term=" }
-];
-const TABS = [
-  ["home", "⌂", "Главная"], ["music", "♪", "Музыка"], ["weather", "☀", "Погода"], ["clip", "⧉", "Буфер"],
-  ["altron", "◉", "Альтрон"], ["pc", "▣", "Компьютер"], ["widgets", "▦", "Виджеты"],
-  ["people", "☺", "Сообщество"], ["settings", "⚙", "Настройки"], ["news", "☰", "Новости"], ["ai", "✦", "ИИ"]
-];
-const CHARS = ["Без персонажа", "Глазки", "Котик", "Лиса", "Лягушка", "Панда", "Пингвин", "Робот", "Призрак", "Грибок", "Слайм", "Сова", "Зайчик", "Мишка", "Дракончик", "Утёнок", "Пришелец", "Снеговик", "Дед Мороз", "Снегирь", "Пряник", "Олень"];
-const PETS = ["Уголёк", "Мандарин", "Пломбир", "Бублик", "Банан", "Топтыжка"];
-const WORDS = "привет пока спасибо пожалуйста сегодня завтра музыка погода остров альтрон компьютер телеграм ютуб яндекс настройки буфер время город москва работа учеба игра видео песня артист открыть найди громкость яркость снег праздник студия голос модель".split(" ");
-const FIX = { превет: "привет", привед: "привет", спосибо: "спасибо", пажалуйста: "пожалуйста", севодня: "сегодня", музка: "музыка", пагода: "погода", компютер: "компьютер", тилеграм: "телеграм", алтрон: "альтрон", щас: "сейчас", че: "что", чо: "что" };
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const call = (c, p) => P.call(c, p);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ic = (n) => `<svg class="i" viewBox="0 0 24 24">${ICONS[n] || ""}</svg>`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const hm = (d = new Date()) => d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+const mmss = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+const deg = (t) => (t == null ? "—" : Math.round(t) + "°").replace("-0°", "0°");
+function ago(d) {
+  const s = (Date.now() - new Date(d)) / 1000;
+  if (isNaN(s)) return "";
+  if (s < 60) return "только что"; if (s < 3600) return Math.floor(s / 60) + " мин назад"; if (s < 86400) return Math.floor(s / 3600) + " ч назад";
+  return new Date(d).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+}
+const cover = (src, cls = "") => (src ? `<img class="cover ${cls}" src="${esc(src)}" alt="">` : `<div class="cover ${cls}">${ic("music")}</div>`);
+document.addEventListener("error", (e) => { if (e.target.tagName === "IMG" && e.target.classList.contains("cover")) e.target.outerHTML = cover("", e.target.className.replace("cover", "")); else if (e.target.tagName === "IMG") e.target.remove(); }, true);
 
-const ui = {
-  mode: "pill", tab: "home", settingsPage: "island", state: null,
-  media: { playing: false, title: "", artist: "", app: "", position: 0, duration: 0 },
-  weather: null, volume: 30, brightness: 70, query: "", service: "ytm", eventText: "",
-  t9word: "", chat: [], models: [], agentLog: "", stats: null, lyrics: "", news: [],
-  clipQuery: "", clipTab: "history", net: null, timer: 0,
-  vertical: false, hover: false, mic: false, listening: false, speaking: false
+const THEMES = {
+  midnight: ["Полночь", "16,18,28", "#7c8cff", "#38c6ff"], graphite: ["Графит", "12,12,14", "#8e8e93", "#c7c7cc"], ocean: ["Океан", "8,28,48", "#0a84ff", "#22d3ee"],
+  aurora: ["Аврора", "10,30,30", "#10b981", "#8b5cf6"], sunset: ["Закат", "40,16,28", "#ff5e62", "#ff9966"], sakura: ["Сакура", "42,20,36", "#ec4899", "#f9a8d4"],
+  forest: ["Лес", "12,28,18", "#22c55e", "#a3e635"], neon: ["Неон", "18,8,36", "#d946ef", "#06b6d4"], lava: ["Лава", "32,10,10", "#ef4444", "#f97316"],
+  gold: ["Золото", "28,22,10", "#d4a017", "#f5d76e"], arctic: ["Арктика", "20,36,52", "#60a5fa", "#a5f3fc"], mocha: ["Мокко", "34,24,20", "#c08457", "#e7b98a"],
+  frost: ["Иней", "240,244,252", "#4f6bff", "#0ea5e9", 1], peach: ["Персик", "255,243,236", "#f0603a", "#f59e0b", 1]
 };
-let drag = null;
-let lastCursor = null;
-let suppressClick = false;
-const app = document.getElementById("app");
 
-function holidayOn() {
-  const mode = ui.state?.settings?.holiday || "dates";
-  if (mode === "always") return true;
-  if (mode === "off") return false;
-  const now = new Date();
-  return now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 15);
-}
-function weatherIcon(code) {
-  if (code == null) return "☁";
-  if (code === 0) return "☀";
-  if (code <= 3) return "⛅";
-  if (code <= 67) return "🌧";
-  if (code <= 77) return "❄";
-  return "☁";
-}
-function fmtTime(d = new Date()) {
-  return d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-}
-function escapeHtml(value) {
-  return String(value || "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
-}
-function suggestions(word) {
-  const w = (word || "").toLowerCase();
-  if (w.length < 2) return [];
-  const out = [];
-  if (FIX[w]) out.push(FIX[w]);
-  for (const item of WORDS) {
-    if (item.startsWith(w) && item !== w) out.push(item);
-    if (out.length >= 3) break;
-  }
-  return out.slice(0, 3);
-}
-async function save() { ui.state = await window.aether.invoke("state:save", ui.state); }
-function collapse() { setMode("pill"); }
-function setMode(mode) {
-  ui.mode = mode;
-  window.aether.invoke("window:mode", mode === "pill" ? "pill" : "panel");
-  render();
+const S = { st: null, open: false, tab: "home", media: {}, sysMedia: {}, status: {}, wx: null, stats: null, models: [], apps: [], timer: 0, timerTotal: 0, ev: "", amode: "idle", astat: "", chat: [], rec: null, info: {} };
+const set = () => S.st.settings;
+const island = $("#island"), pillEl = $("#pill"), panel = $("#panel"), body = $("#body"), over = $("#over");
+
+let saveT;
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { const { clipboard, ...r } = S.st; call("save", r); }, 250); }
+function setting(k, v) { set()[k] = v; save(); applyLook(); }
+
+let toastT;
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 2600); }
+let evT;
+function notify(t, ms = 3200) {
+  if (!P.desk || S.open) return toast(t);
+  if (set().dnd) return;
+  S.ev = t; drawPill(); clearTimeout(evT); evT = setTimeout(() => { S.ev = ""; drawPill(); }, ms);
 }
 
-function pill() {
-  const temp = ui.weather?.current?.temperature_2m;
-  const code = ui.weather?.current?.weather_code;
-  const badge = ui.state?.clipboard?.length ? `<span class="badge">${Math.min(9, ui.state.clipboard.length)}</span>` : "";
-  const center = ui.eventText || (ui.listening ? "Слушаю" : ui.timer > 0 ? String(ui.timer) : fmtTime());
-  return `<div class="pill ${ui.vertical ? "vertical" : ""} ${ui.hover ? "hover" : ""}" id="pill">
-    <span class="shine"></span>
-    <div class="eyes"><span class="eye"><i></i></span><span class="eye"><i></i></span>${badge}</div>
-    <div class="time">${escapeHtml(center)}</div>
-    <div class="wx">${ui.mic || ui.listening ? `<span class="micdot" title="Микрофон"></span>` : ""}<span>${weatherIcon(code)}</span><span>${temp == null ? "—" : Math.round(temp) + "°"}</span></div>
-    ${ui.eventText ? `<div class="event">${escapeHtml(ui.eventText)}</div>` : ""}
-  </div>`;
+/* ---------- оформление ---------- */
+function holiday() { const m = set().holiday, d = new Date(); return m === "always" || (m === "dates" && (d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 14))); }
+function applyLook() {
+  const t = THEMES[set().theme] || THEMES.midnight, r = document.documentElement.style;
+  r.setProperty("--bg", t[1]); r.setProperty("--ac", t[2]); r.setProperty("--ac2", t[3]); r.setProperty("--fg", t[4] ? "20,24,36" : "255,255,255");
+  r.setProperty("--op", (set().opacity / 100).toFixed(2)); r.setProperty("color-scheme", t[4] ? "light" : "dark");
+  document.body.classList.toggle("light", !!t[4]); document.body.classList.toggle("holiday", holiday());
+  if (!set().glass) $(".bd i").style.backgroundImage = "";
+  faceKey = ""; drawPill(); setupPet(); snowOn();
 }
 
-function musicInner() {
-  const m = ui.media;
-  const title = m.title || "Ничего не играет";
-  const artist = m.artist || "Включите музыку в любом плеере";
-  const source = (m.app || "Windows").replace(/^.*_crx_/, "Браузер · ");
-  const dur = m.duration || 0;
-  const pos = m.position || 0;
-  const pct = dur ? Math.min(100, (pos / dur) * 100) : 0;
-  const mm = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, "0")}`;
-  return `<div class="music-grid">
-    <div class="card">
-      <div class="now"><div class="cover">♪</div><div><h2>${escapeHtml(title)}</h2><div class="sub">${escapeHtml(artist)}</div><div class="sub">${escapeHtml(source)}</div></div></div>
-      <div class="seek"><div class="muted">${mm(pos)} / ${mm(dur)}</div><div class="bar"><span style="width:${pct}%"></span></div></div>
-      <div class="controls">
-        <button data-media="prev">⏮</button>
-        <button class="play" data-media="toggle">${m.playing ? "❚❚" : "▶"}</button>
-        <button data-media="next">⏭</button>
-      </div>
-      <div class="volrow"><span>🔊</span><input id="vol" type="range" min="0" max="100" value="${ui.volume}" /><span class="chipvol">Общая · ${ui.volume}%</span></div>
-      <div class="lyrics">${ui.lyrics ? escapeHtml(ui.lyrics).slice(0, 700) : "Текст для этой песни не найден"}</div>
-    </div>
-    <div class="card">
-      <div class="svc-head"><button data-open="find">Найти музыку</button><button data-open="radio">Радио</button></div>
-      <div class="searchrow"><input class="search" id="q" placeholder="Найти песню или артиста" value="${escapeHtml(ui.query)}" /><button class="iconbtn" id="paste">📋</button></div>
-      <div class="chips">${SERVICES.map((s) => `<button class="chip" data-svc="${s.id}"><span class="dot" style="background:${s.color}"></span>${s.name}</button>`).join("")}</div>
-    </div>
-  </div>`;
+/* ---------- геометрия острова ---------- */
+let pos = { x: 0, y: 0, side: "" }, geo = [0, 0, 0, 0], dragging = false;
+const work = () => { const w = S.info.work, b = S.info.bounds; return { x: w.x - b.x, y: w.y - b.y, w: w.width, h: w.height }; };
+function homePos() { const w = work(); pos = { x: w.x + w.w / 2, y: w.y + 10, side: "" }; }
+function pillSize() {
+  if (pos.side) return [60, 196];
+  const long = S.ev || (S.amode !== "idle" && S.astat) || (S.media.playing && S.media.title && !S.timer);
+  return [long ? clamp(150 + (S.ev || S.astat || S.media.title).length * 7.4, 290, 440) : 250, 50];
 }
-
-function homeView() {
-  const tiles = [
-    ["Wi-Fi", "wifi", "◉", "#0a84ff", ui.net?.wifi || "Кабель"],
-    ["Bluetooth", "bluetooth", "ᛒ", "#0a84ff", "Вкл"],
-    ["VPN", "vpn", "⌁", "#30d158", "Включён"],
-    ["Тёмная тема", "theme", "☀", "#bf5af2", "Вкл"],
-    ["Не беспокоить", "dnd", "☾", "#3a3a3c", "Выкл"],
-    ["Микрофон", "mic", "🎤", ui.mic ? "#ff9f0a" : "#3a3a3c", ui.mic ? "Включён" : "Выкл"],
-    ["Питание", "power", "⏻", "#3a3a3c", "Сон, выкл., тайм…"],
-    ["Ожидание", "clock", "▭", "#3a3a3c", "Экран-часы"]
-  ];
-  const tools = [
-    ["Область", "#0a84ff"], ["Весь экран", "#bf5af2"], ["Текст", "#ac8e68"], ["Запись", "#ff453a"],
-    ["Телефон", "#30d158"], ["Пипетка", "#ff375f"], ["Субтитры", "#ffd60a"], ["Альтрон", "#ff453a"]
-  ];
-  const hello = new Date().getHours() < 12 ? "Доброе утро" : new Date().getHours() < 18 ? "Добрый день" : "Добрый вечер";
-  const clips = (ui.state.clipboard || []).slice(0, 2);
-  return `<div class="hello">${hello}<span>${new Date().toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" })}</span></div>
-  <div class="home">
-    <div class="card">
-      <div class="muted">УПРАВЛЕНИЕ</div>
-      <div class="tiles">${tiles.map(([label, id, icon, color, status]) => `<button class="tile" data-tile="${id}"><span class="round" style="background:${color}">${icon}</span><b>${label}</b><small>${escapeHtml(status)}</small></button>`).join("")}</div>
-      <div class="volrow"><span>🔊</span><input id="vol" type="range" min="0" max="100" value="${ui.volume}" /><span>${ui.volume}%</span></div>
-      <div class="volrow"><span>☀</span><input id="bright" type="range" min="10" max="100" value="${ui.brightness}" /><span>${ui.brightness}%</span></div>
-    </div>
-    <div class="sideStack">
-      <div class="card"><div class="muted">СЕЙЧАС ИГРАЕТ</div><b>${escapeHtml(ui.media.title || "Ничего не играет")}</b><div class="sub">${escapeHtml(ui.media.artist || "Включите музыку")}</div><button data-go="music">Открыть</button></div>
-      <div class="card"><div class="muted">ПОГОДА</div><b>${ui.weather ? Math.round(ui.weather.current.temperature_2m) + "°" : "—"}</b><div class="sub">${escapeHtml(ui.state.settings.city)}</div></div>
-    </div>
-  </div>
-  <div class="card" style="margin-top:10px"><div class="muted">ИНСТРУМЕНТЫ</div><div class="tools">${tools.map(([name, color]) => `<button class="tool" data-tool="${name}"><span class="round" style="background:${color}">●</span>${name}</button>`).join("")}</div></div>
-  <div class="clipbar"><b>БУФЕР</b>${clips.map((item) => `<button class="clipchip" data-copy="${item.id}">${escapeHtml(item.text || "файл")}</button>`).join("") || "<span class='muted'>Пока пусто</span>"}<button data-go="clip">Все ›</button></div>`;
-}
-
-function weatherView() {
-  const c = ui.weather?.current;
-  const d = ui.weather?.daily;
-  if (!c) return `<div class="muted">Погода ещё загружается</div>`;
-  const days = (d?.time || []).map((day, i) => `<div class="tile">${day.slice(5)}<br>${weatherIcon(d.weather_code[i])} ${Math.round(d.temperature_2m_max[i])}°</div>`).join("");
-  return `<h2>${Math.round(c.temperature_2m)}° · ${escapeHtml(ui.weather.city)}</h2>
-    <div class="muted">Ощущается как ${Math.round(c.apparent_temperature)}° · ветер ${Math.round(c.wind_speed_10m)} км/ч · влажность ${c.relative_humidity_2m}%</div>
-    <div class="tiles" style="margin-top:12px">${days}</div>`;
-}
-
-function clipView() {
-  const source = ui.clipTab === "shelf" ? (ui.state.shelf || []) : (ui.state.clipboard || []);
-  const q = ui.clipQuery.toLowerCase();
-  const items = source.filter((item) => !q || String(item.text || "").toLowerCase().includes(q));
-  return `<div class="row"><button class="chip" data-clip-tab="history">История</button><button class="chip" data-clip-tab="shelf">Полка</button><button class="chip" data-clip-tab="text">Текст</button>
-    <input class="search" id="clipq" placeholder="Поиск" value="${escapeHtml(ui.clipQuery)}" /><button data-clip="clear">Очистить</button></div>
-    <div class="list" style="margin-top:10px">${items.map((item) => `<button class="item" data-copy="${item.id}">${escapeHtml(item.text || "")}<div class="muted">${escapeHtml(item.at || "")}</div></button>`).join("") || "<div class='muted'>Пусто</div>"}</div>`;
-}
-
-function aiView(kind) {
-  const models = ui.models.length ? ui.models : ["qwen2.5:7b"];
-  const name = kind === "altron" ? ui.state.settings.assistantName : "ИИ";
-  return `<div class="orbwrap"><canvas id="orb" width="92" height="92"></canvas><div><b>${escapeHtml(name)}</b><div class="${ui.listening ? "listening" : "muted"}">${ui.listening ? "Слушаю вас…" : ui.speaking ? "Говорю…" : "Нажмите «Слушать» или скажите команду"}</div></div></div>
-    <div class="row"><b>${escapeHtml(name)}</b>
-    <button data-ai="toggle">${ui.state.settings.assistantOn ? "Выключить" : "Включить"}</button>
-    <button data-ai="listen">Слушать</button>
-    <select id="model">${models.map((m) => `<option ${m === ui.state.settings.model ? "selected" : ""}>${escapeHtml(m)}</option>`).join("")}</select>
-    <button class="danger" data-ai="stop">Стоп</button>
-    <button data-studio="launch">VoiceStudio</button></div>
-    <div class="muted" style="margin:8px 0">Голос управляет Альтроном. Команды «курсор в центр», «влево», «кликни» двигают мышь. Стоп: Ctrl+Shift+X.</div>
-    <div class="chat">${ui.chat.map((m) => `<div class="bubble"><b>${m.role === "user" ? "Вы" : escapeHtml(name)}</b><br>${escapeHtml(m.text)}</div>`).join("")}</div>
-    <div class="searchrow"><input class="search" id="ask" placeholder="Найди ролик на YouTube, открой Telegram или спроси что угодно" /><button class="iconbtn" id="send">➤</button></div>
-    <div class="muted">${escapeHtml(ui.agentLog)}</div>`;
-}
-
-function newsView() {
-  return `<div class="row"><b>Новости</b><button class="chip" id="newsReload">Обновить</button></div>
-    <div class="list" style="margin-top:10px">${(ui.news || []).map((item) => `<button class="item" data-link="${escapeHtml(item.link)}">${escapeHtml(item.title)}<div class="muted">${escapeHtml(item.date)}</div></button>`).join("") || "<div class='muted'>Лента ещё не загружена</div>"}</div>`;
-}
-
-function pcView() {
-  return `<div class="card"><b>Компьютер</b><div class="muted">ЦП ${ui.stats?.cpu ?? "—"}% · ОЗУ ${ui.stats?.memUsed ?? "—"} / ${ui.stats?.memTotal ?? "—"} ГБ</div>
-    <div class="chips">
-      <button class="chip" data-power="lock">Заблокировать</button>
-      <button class="chip" data-power="sleep">Сон</button>
-      <button class="chip" data-power="reboot">Перезагрузить</button>
-      <button class="chip" data-power="shutdown">Выключить</button>
-      <button class="chip" data-power="cancel">Отменить выключение</button>
-    </div></div>`;
-}
-
-function widgetsView() {
-  const names = ["Часы", "Погода", "Музыка", "Нагрузка", "Буфер", "Таймер", "Список дел", "Питомец"];
-  return `<div class="muted">Виджеты открываются отдельными карточками поверх рабочего стола.</div><div class="chips">${names.map((n) => `<button class="chip" data-widget="${n}">${n}</button>`).join("")}</div>
-    <div class="card" style="margin-top:10px"><b>${fmtTime()}</b><div>${escapeHtml(ui.weather ? Math.round(ui.weather.current.temperature_2m) + "° " + ui.state.settings.city : "")}</div></div>`;
-}
-
-function peopleView() {
-  return `<h2>Сообщество</h2><p class="muted">Локальный профиль хранится на этом компьютере.</p>
-    <input class="field" id="login" maxlength="16" placeholder="логин латиницей" value="${escapeHtml(ui.state.settings.login || "")}" />
-    <div class="card" style="margin-top:10px">Это вы · ${escapeHtml(ui.state.settings.login || "без имени")}</div>`;
-}
-
-function settingsView() {
-  const pages = [["island","Остров"],["chars","Персонаж и питомец"],["holiday","Праздники"],["voice","Голос"],["desktop","Рабочий стол"],["system","Система"]];
-  let body = "";
-  if (ui.settingsPage === "chars") {
-    body = `<h2>Кто живёт в пилюле</h2><div class="chars">${CHARS.map((c) => `<button class="char ${ui.state.settings.character === c ? "on" : ""}" data-char="${c}">${c}</button>`).join("")}</div>
-      <h3>Питомцы</h3><div class="chips">${PETS.map((p) => `<button class="chip" data-pet="${p}">${p}</button>`).join("")}</div>`;
-  } else if (ui.settingsPage === "holiday") {
-    body = `<h2>Праздники</h2><div class="chips">${[["dates","По датам"],["always","Всегда"],["off","Нет"]].map(([id, label]) => `<button class="chip" data-holiday="${id}">${label}</button>`).join("")}</div>`;
-  } else if (ui.settingsPage === "voice") {
-    body = `<h2>Голос и T9</h2><label><input id="t9" type="checkbox" ${ui.state.settings.t9 ? "checked" : ""}/> Включить T9</label>
-      <div class="chips"><button class="chip" data-studio="launch">Открыть VoiceStudio</button><button class="chip" data-studio="download">Скачать VoiceStudio</button></div>`;
-  } else if (ui.settingsPage === "system") {
-    body = `<h2>Система</h2><div class="chips"><button class="chip" data-backup="1">Сохранить бэкап</button><button class="chip" id="quitApp">Выйти из Aether</button></div>`;
-  } else if (ui.settingsPage === "desktop") {
-    body = `<h2>Рабочий стол</h2><p class="muted">Скриншоты сохраняются в Изображения → Aether и копируются в буфер.</p>`;
+function layout() {
+  if (!P.desk) return;
+  const w = work();
+  let W, H, x, y;
+  if (S.open) {
+    W = Math.min(860, w.w - 24); H = Math.min(640, w.h - 24);
+    x = pos.side === "l" ? w.x + 12 : pos.side === "r" ? w.x + w.w - W - 12 : pos.x - W / 2;
+    y = pos.side ? pos.y - H / 2 : pos.y;
+    x = clamp(x, w.x + 12, w.x + w.w - W - 12); y = clamp(y, w.y + 10, w.y + w.h - H - 12);
+    panel.style.width = W + "px"; panel.style.height = H + "px";
   } else {
-    body = `<h2>Остров</h2><p>Клик по острову раскрывает его. Свернуть: кнопка «Свернуть», клавиша Esc или клик мимо окна.</p>
-      <label>Имя ассистента <input class="field" id="aname" value="${escapeHtml(ui.state.settings.assistantName)}" /></label>`;
+    [W, H] = pillSize();
+    if (pos.side && !dragging) { x = pos.side === "l" ? w.x + 8 : w.x + w.w - W - 8; y = pos.y - H / 2; }
+    else if (pos.side) { x = pos.x - W / 2; y = pos.y - H / 2; }
+    else { x = pos.x - W / 2; y = pos.y; }
+    x = clamp(x, w.x + 6, w.x + w.w - W - 6); y = clamp(y, w.y + 6, w.y + w.h - H - 6);
   }
-  return `<div class="settings-layout"><div class="side">${pages.map(([id, label]) => `<button class="${ui.settingsPage === id ? "on" : ""}" data-page="${id}">${label}</button>`).join("")}</div><div>${body}</div></div>`;
+  geo = [Math.round(x), Math.round(y), Math.round(W), Math.round(H)];
+  island.style.width = W + "px"; island.style.height = H + "px"; island.style.transform = `translate(${geo[0]}px,${geo[1]}px)`;
+  island.style.setProperty("--r", S.open ? "30px" : "26px");
+  island.classList.toggle("vert", !!pos.side && !S.open);
+  const bd = $(".bd i"); bd.style.backgroundSize = `${innerWidth}px ${innerHeight}px`; bd.style.backgroundPosition = `${40 - geo[0]}px ${40 - geo[1]}px`;
+  bd.style.display = S.open ? "" : "none";
+  syncRects();
+}
+let rectKey = "";
+function syncRects() {
+  if (!P.desk) return;
+  const rects = [[geo[0] - 4, geo[1] - 4, geo[2] + 8, geo[3] + 8]];
+  for (const el of $$(".widget,#pet:not([hidden]),#hud:not([hidden])")) { const r = el.getBoundingClientRect(); rects.push([r.left, r.top, r.width, r.height].map(Math.round)); }
+  const hold = dragging || !over.hidden || !!$(".menu");
+  const k = JSON.stringify({ rects, hold });
+  if (k !== rectKey) { rectKey = k; P.send("rects", { rects, hold }); }
 }
 
-function panel() {
-  let body = homeView();
-  if (ui.tab === "music") body = musicInner();
-  if (ui.tab === "weather") body = weatherView();
-  if (ui.tab === "clip") body = clipView();
-  if (ui.tab === "ai") body = aiView("ai");
-  if (ui.tab === "altron") body = aiView("altron");
-  if (ui.tab === "news") body = newsView();
-  if (ui.tab === "pc") body = pcView();
-  if (ui.tab === "widgets") body = widgetsView();
-  if (ui.tab === "people") body = peopleView();
-  if (ui.tab === "settings") body = settingsView();
-  return `<div class="panel">
-    <div class="topbar">
-      <button class="close" id="collapse">Свернуть</button>
-      <button class="pill mini" id="pill">${fmtTime()}</button>
-      <div class="tabs">${TABS.map(([id, icon, label]) => `<button class="tab ${ui.tab === id ? "on" : ""}" data-tab="${id}" title="${label}">${icon}</button>`).join("")}</div>
-      <div class="tabname">${(TABS.find((t) => t[0] === ui.tab) || TABS[0])[2]}</div>
-    </div>
-    <div class="body">${body}</div>
-  </div>`;
+let faceKey = "", rightKey = "";
+function drawPill() {
+  if (!P.desk || !S.st) return;
+  const m = S.media, ch = set().character, useArt = m.playing && m.art && (ch === "none" || set().artFace);
+  const n = S.st.clipboard.filter((c) => c.at > (S.seen || 0)).length;
+  const fk = [useArt ? m.art.length + m.title : ch, n].join();
+  if (fk !== faceKey) { faceKey = fk; $("#pface").innerHTML = (useArt ? `<img src="${m.art}">` : Chars.char(ch)) + (n && ch !== "none" ? `<span class="badge">${Math.min(n, 99)}</span>` : ""); $("#pface").hidden = ch === "none" && !useArt; aim(); }
+  let t = hm(), ev = false;
+  if (S.amode !== "idle" && S.astat) { t = S.astat; ev = true; } else if (S.ev) { t = S.ev; ev = true; } else if (S.rec) t = mmss((Date.now() - S.rec.at) / 1000); else if (S.timer) t = mmss(S.timer / 1000 - Date.now() / 1000 + 0.99); else if (m.playing && m.title && !pos.side) { t = m.title; ev = true; }
+  if (pos.side && ev) { t = S.amode === "listen" ? "•••" : hm(); ev = false; }
+  const te = $("#ptime"); if (te.textContent !== t) { te.textContent = t; te.classList.toggle("ev", ev); }
+  const c = S.wx && S.wx.current;
+  let r = "";
+  if (S.rec) r += `<span class="dot r"></span>`;
+  if (S.status.mic || S.amode === "listen" || Voice.mode) r += `<span class="dot" title="Микрофон активен"></span>`;
+  if (S.status.cam) r += `<span class="dot g" title="Камера активна"></span>`;
+  if (m.playing || S.amode !== "idle") r += `<span class="eq"><i></i><i></i><i></i><i></i></span>`;
+  else if (c) r += ic(Core.WX(c.weather_code, c.is_day)[0]) + `<span>${deg(c.temperature_2m)}</span>`;
+  if (r !== rightKey) { rightKey = r; $("#pright").innerHTML = r; }
+  layout();
 }
 
-function render() {
-  if (!ui.state) return;
-  app.innerHTML = ui.mode === "pill" ? pill() : panel();
-  const sug = suggestions(ui.t9word);
-  if (ui.state.settings.t9 && sug.length) {
-    app.insertAdjacentHTML("beforeend", `<div class="suggest">${sug.map((s) => `<button data-sug="${s}">${s}</button>`).join("")}</div>`);
-  }
-  bind();
-  aimEyes(lastCursor);
-  drawOrb();
-}
-
-function bind() {
-  const pillEl = document.getElementById("pill");
-  if (pillEl) {
-    pillEl.onmouseenter = () => {
-      ui.hover = true;
-      if (ui.mode === "pill") window.aether.invoke("window:hover", true);
-      pillEl.classList.add("hover");
-    };
-    pillEl.onmouseleave = () => {
-      ui.hover = false;
-      if (ui.mode === "pill" && !drag) window.aether.invoke("window:hover", false);
-      pillEl.classList.remove("hover");
-    };
-    pillEl.onmousemove = (e) => {
-      const shine = pillEl.querySelector(".shine");
-      if (!shine) return;
-      const r = pillEl.getBoundingClientRect();
-      shine.style.setProperty("--sx", `${e.clientX - r.left}px`);
-      shine.style.setProperty("--sy", `${e.clientY - r.top}px`);
-    };
-    pillEl.onmousedown = (e) => {
-      if (ui.mode !== "pill") return;
-      drag = { x: e.screenX, y: e.screenY, moved: false };
-      window.aether.send("window:drag-start");
-    };
-    pillEl.onclick = () => {
-      if (suppressClick) { suppressClick = false; return; }
-      if (ui.mode === "pill") { ui.tab = "home"; setMode("panel"); }
-      else collapse();
-    };
-  }
-  const collapseBtn = document.getElementById("collapse");
-  if (collapseBtn) collapseBtn.onclick = collapse;
-  document.querySelectorAll("[data-tab]").forEach((btn) => btn.onclick = async () => {
-    ui.tab = btn.dataset.tab;
-    if (ui.tab === "news" && !ui.news.length) ui.news = await window.aether.invoke("news:get");
-    if (ui.tab === "music") await loadLyrics();
-    render();
-  });
-  document.querySelectorAll("[data-go]").forEach((btn) => btn.onclick = () => { ui.tab = btn.dataset.go; render(); });
-  document.querySelectorAll("[data-media]").forEach((btn) => btn.onclick = async () => {
-    await window.aether.invoke("media:cmd", btn.dataset.media);
-    ui.media = await window.aether.invoke("media:status");
-    render();
-  });
-  const vol = document.getElementById("vol");
-  if (vol) vol.onchange = async () => { ui.volume = Number(vol.value); await window.aether.invoke("volume:set", ui.volume); render(); };
-  const bright = document.getElementById("bright");
-  if (bright) bright.onchange = async () => { ui.brightness = Number(bright.value); await window.aether.invoke("brightness:set", ui.brightness); };
-  const q = document.getElementById("q");
-  if (q) {
-    q.oninput = () => { ui.query = q.value; };
-    q.onkeydown = (e) => { if (e.key === "Enter") openSearch(); };
-  }
-  document.querySelectorAll("[data-svc]").forEach((btn) => btn.onclick = () => { ui.service = btn.dataset.svc; openSearch(); });
-  document.querySelectorAll("[data-open]").forEach((btn) => btn.onclick = () => {
-    const svc = SERVICES.find((s) => s.id === ui.service) || SERVICES[0];
-    window.aether.invoke("open:url", svc.home);
-  });
-  document.querySelectorAll("[data-copy]").forEach((btn) => btn.onclick = async () => {
-    const item = (ui.state.clipboard || []).concat(ui.state.shelf || []).find((x) => String(x.id) === btn.dataset.copy);
-    if (item?.text) await window.aether.invoke("clip:copy", item.text);
-  });
-  document.querySelectorAll("[data-clip-tab]").forEach((btn) => btn.onclick = () => { ui.clipTab = btn.dataset.clipTab; render(); });
-  const clipq = document.getElementById("clipq");
-  if (clipq) clipq.oninput = () => { ui.clipQuery = clipq.value; render(); const again = document.getElementById("clipq"); if (again) { again.focus(); again.value = ui.clipQuery; } };
-  const clear = document.querySelector("[data-clip=clear]");
-  if (clear) clear.onclick = async () => { ui.state.clipboard = await window.aether.invoke("clip:clear"); render(); };
-  document.querySelectorAll("[data-tile]").forEach((btn) => btn.onclick = () => {
-    const id = btn.dataset.tile;
-    if (id === "power") { ui.tab = "pc"; render(); }
-    else if (id === "clock") collapse();
-    else window.aether.invoke("settings:open", id === "theme" || id === "dnd" || id === "mic" ? "sound" : id);
-  });
-  document.querySelectorAll("[data-tool]").forEach((btn) => btn.onclick = async () => {
-    const tool = btn.dataset.tool;
-    if (tool === "Альтрон") { ui.tab = "altron"; render(); }
-    else if (tool === "Студия") await window.aether.invoke("studio:launch");
-    else if (tool === "Весь экран" || tool === "Область") {
-      const shot = await window.aether.invoke("shot:save");
-      flash(shot.ok ? "Снимок экрана скопирован в буфер обмена" : "Снимок не получился");
-    } else if (tool === "Чистый текст") await window.aether.invoke("clip:plain");
-    else if (tool === "Поиск") { ui.tab = "music"; render(); }
-    else if (tool === "Таймер") { ui.timer = 25 * 60; flash("Таймер 25:00"); }
-    else if (tool === "Текст") flash("Выделите текст на экране и скопируйте его");
-    else window.aether.invoke("open:url", "https://www.google.com");
-  });
-  document.querySelectorAll("[data-page]").forEach((btn) => btn.onclick = () => { ui.settingsPage = btn.dataset.page; render(); });
-  document.querySelectorAll("[data-char]").forEach((btn) => btn.onclick = async () => { ui.state.settings.character = btn.dataset.char; await save(); render(); });
-  document.querySelectorAll("[data-pet]").forEach((btn) => btn.onclick = async () => { ui.state.settings.pet = btn.dataset.pet; await save(); render(); });
-  document.querySelectorAll("[data-holiday]").forEach((btn) => btn.onclick = async () => { ui.state.settings.holiday = btn.dataset.holiday; await save(); render(); });
-  const t9 = document.getElementById("t9");
-  if (t9) t9.onchange = async () => { ui.state.settings.t9 = t9.checked; await save(); };
-  const aname = document.getElementById("aname");
-  if (aname) aname.onchange = async () => { ui.state.settings.assistantName = aname.value.trim() || "Альтрон"; await save(); };
-  const login = document.getElementById("login");
-  if (login) login.onchange = async () => { ui.state.settings.login = login.value.replace(/[^a-zA-Z0-9_]/g, "").slice(0, 16); await save(); render(); };
-  document.querySelectorAll("[data-studio]").forEach((btn) => btn.onclick = async () => {
-    if (btn.dataset.studio === "download") await window.aether.invoke("studio:download");
-    else await window.aether.invoke("studio:launch");
-  });
-  document.querySelectorAll("[data-ai]").forEach((btn) => btn.onclick = async () => {
-    if (btn.dataset.ai === "toggle") { ui.state.settings.assistantOn = !ui.state.settings.assistantOn; await save(); render(); }
-    if (btn.dataset.ai === "stop") { await window.aether.invoke("agent:stop"); ui.agentLog = "Остановлено"; render(); }
-    if (btn.dataset.ai === "listen") listenAltron();
-  });
-  const model = document.getElementById("model");
-  if (model) model.onchange = async () => { ui.state.settings.model = model.value; await save(); };
-  const send = document.getElementById("send");
-  const ask = document.getElementById("ask");
-  if (send && ask) {
-    send.onclick = () => askAltron(ask.value);
-    ask.onkeydown = (e) => { if (e.key === "Enter") askAltron(ask.value); };
-  }
-  document.querySelectorAll("[data-link]").forEach((btn) => btn.onclick = () => window.aether.invoke("open:url", btn.dataset.link));
-  const newsReload = document.getElementById("newsReload");
-  if (newsReload) newsReload.onclick = async () => { ui.news = await window.aether.invoke("news:get"); render(); };
-  document.querySelectorAll("[data-power]").forEach((btn) => btn.onclick = () => window.aether.invoke("power:action", btn.dataset.power));
-  document.querySelectorAll("[data-widget]").forEach((btn) => btn.onclick = () => flash(btn.dataset.widget));
-  document.querySelectorAll("[data-sug]").forEach((btn) => btn.onclick = async () => { await window.aether.invoke("clip:copy", btn.dataset.sug); ui.t9word = ""; render(); });
-  const backup = document.querySelector("[data-backup]");
-  if (backup) backup.onclick = () => window.aether.invoke("dialog:save");
-  const quitApp = document.getElementById("quitApp");
-  if (quitApp) quitApp.onclick = () => window.aether.invoke("app:quit");
-}
-
-function openSearch() {
-  const svc = SERVICES.find((s) => s.id === ui.service) || SERVICES[0];
-  const q = ui.query.trim();
-  window.aether.invoke("open:url", q ? svc.search + encodeURIComponent(q) : svc.home);
-}
-
-async function loadLyrics() {
-  if (!ui.media.title) { ui.lyrics = ""; return; }
-  const res = await window.aether.invoke("lyrics:get", { title: ui.media.title, artist: ui.media.artist });
-  ui.lyrics = res.found ? res.text : "";
-}
-
-async function askAltron(text) {
-  const prompt = (text || "").trim();
-  if (!prompt) return;
-  if (!ui.state.settings.assistantOn) {
-    ui.chat.push({ role: "assistant", text: "Ассистент выключен. Включите его кнопкой." });
-    render();
-    return;
-  }
-  ui.chat.push({ role: "user", text: prompt });
-  render();
-  const lower = prompt.toLowerCase();
-  try {
-    if (lower.includes("курсор") || lower.includes("мыш") || lower.includes("клик")) {
-      let action = "center";
-      if (lower.includes("влево") || lower.includes("лево")) action = "left";
-      else if (lower.includes("вправо") || lower.includes("право")) action = "right";
-      else if (lower.includes("вверх")) action = "up";
-      else if (lower.includes("вниз")) action = "down";
-      else if (lower.includes("клик")) action = "click";
-      else if (lower.includes("круг") || lower.includes("покажи")) action = "circle";
-      await window.aether.invoke("mouse:demo", action);
-      ui.chat.push({ role: "assistant", text: "Сдвинул курсор." });
-    } else if (lower.includes("youtube") || lower.includes("ютуб") || lower.includes("ролик")) {
-      const q = prompt.replace(/альтрон|джарвис|найди|мне|ролик|на|youtube|ютуб/gi, " ").trim() || prompt;
-      await window.aether.invoke("open:url", "https://www.youtube.com/results?search_query=" + encodeURIComponent(q));
-      ui.chat.push({ role: "assistant", text: "Открыл поиск YouTube: " + q });
-    } else if (lower.includes("telegram") || lower.includes("телеграм")) {
-      const launched = await window.aether.invoke("apps:open", "telegram");
-      if (!launched.ok) await window.aether.invoke("open:url", "https://web.telegram.org");
-      ui.chat.push({ role: "assistant", text: "Открыл Telegram." });
-    } else {
-      const answer = await window.aether.invoke("ai:chat", {
-        model: ui.state.settings.model,
-        messages: [{ role: "system", content: "Ты " + ui.state.settings.assistantName + ". Отвечай кратко по-русски." }, ...ui.chat.map((m) => ({ role: m.role, content: m.text }))]
-      });
-      ui.chat.push({ role: "assistant", text: answer || "Модель не ответила." });
-    }
-  } catch (err) {
-    ui.chat.push({ role: "assistant", text: "Не получилось: " + err.message });
-  }
-  const last = ui.chat[ui.chat.length - 1];
-  render();
-  if (last?.role === "assistant") speak(last.text);
-}
-
-async function speak(text) {
-  ui.speaking = true;
-  try {
-    const res = await window.aether.invoke("voice:speak", text);
-    if (res.audio) {
-      const audio = new Audio(res.audio);
-      await audio.play();
-      await new Promise((resolve) => { audio.onended = resolve; });
-    }
-  } catch {}
-  ui.speaking = false;
-}
-
-async function listenAltron() {
-  if (!ui.state.settings.assistantOn) {
-    ui.state.settings.assistantOn = true;
-    await save();
-  }
-  ui.listening = true;
-  ui.tab = "altron";
-  setMode("panel");
-  const res = await window.aether.invoke("voice:listen");
-  ui.listening = false;
-  render();
-  if (res.text) await askAltron(res.text);
-  else {
-    ui.chat.push({ role: "assistant", text: res.error || "Я не расслышал. Нажмите «Слушать» ещё раз." });
-    render();
+let cur = { x: -999, y: -999 };
+function aim() {
+  for (const svg of $$("#pface svg,#pet svg,.widget svg.pet,.widget svg.char")) {
+    const r = svg.getBoundingClientRect(); if (!r.width) continue;
+    const dx = cur.x - (r.left + r.width / 2), dy = cur.y - (r.top + r.height / 2.4), d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 220);
+    const flip = svg.closest(".flip") ? -1 : 1;
+    for (const p of svg.querySelectorAll(".pupil")) { const a = p.classList.contains("big") ? 9 : 2.3; p.style.transform = `translate(${(dx / d) * k * a * flip}px,${(dy / d) * k * a * 0.8}px)`; }
   }
 }
 
-function aimEyes(cursor) {
-  if (!cursor) return;
-  document.querySelectorAll(".eye").forEach((eye) => {
-    const pupil = eye.querySelector("i");
-    if (!pupil) return;
-    const r = eye.getBoundingClientRect();
-    const dx = cursor.x - (cursor.bx + r.left + r.width / 2);
-    const dy = cursor.y - (cursor.by + r.top + r.height / 2);
-    const dist = Math.min(4.5, Math.hypot(dx, dy) / 36);
-    const ang = Math.atan2(dy, dx);
-    pupil.style.transform = `translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist}px)`;
-  });
-}
-
-function drawOrb() {
-  const canvas = document.getElementById("orb");
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  let t = 0;
-  const tick = () => {
-    if (!document.getElementById("orb")) return;
-    t += ui.listening || ui.speaking ? 0.18 : 0.05;
-    ctx.clearRect(0, 0, 92, 92);
-    const g = ctx.createRadialGradient(46, 40, 6, 46, 46, 40);
-    g.addColorStop(0, "#ffd0d0");
-    g.addColorStop(0.45, "#ff3b30");
-    g.addColorStop(1, "rgba(80,0,0,0)");
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(46, 46, 28 + Math.sin(t) * 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255,120,120,.8)";
-    ctx.beginPath();
-    ctx.arc(46, 46, 36 + Math.sin(t * 1.4) * 3, 0, Math.PI * 2);
-    ctx.stroke();
-    requestAnimationFrame(tick);
+/* перетаскивание */
+pillEl.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  pillEl.setPointerCapture(e.pointerId);
+  const sx = e.clientX, sy = e.clientY, ox = geo[0] + geo[2] / 2, oy = geo[1];
+  let moved = false;
+  const mv = (e) => {
+    if (!moved && Math.hypot(e.clientX - sx, e.clientY - sy) < 6) return;
+    if (!moved) { moved = dragging = true; island.classList.add("drag"); }
+    const w = work(), side = e.clientX < w.x + 70 ? "l" : e.clientX > w.x + w.w - 70 ? "r" : "";
+    if (side) pos = { x: e.clientX, y: e.clientY, side };
+    else pos = pos.side || wasSide ? { x: e.clientX, y: e.clientY - 25, side: "" } : { x: ox + e.clientX - sx, y: oy + e.clientY - sy, side: "" };
+    drawPill();
   };
-  tick();
-}
-
-function flash(text) {
-  ui.eventText = text;
-  collapse();
-  setTimeout(() => { ui.eventText = ""; if (ui.mode === "pill") render(); }, 5000);
-}
-
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && ui.mode !== "pill") collapse();
+  const wasSide = !!pos.side;
+  const up = () => {
+    pillEl.removeEventListener("pointermove", mv); pillEl.removeEventListener("pointerup", up); pillEl.removeEventListener("pointercancel", up);
+    if (!moved) return openPanel();
+    dragging = false; island.classList.remove("drag");
+    const w = work();
+    if (!pos.side) { pos.x = geo[0] + geo[2] / 2; pos.y = geo[1]; if (Math.abs(pos.x - (w.x + w.w / 2)) < 40) pos.x = w.x + w.w / 2; if (pos.y < w.y + 30) pos.y = w.y + 10; }
+    S.st.pos = pos; save(); drawPill();
+  };
+  pillEl.addEventListener("pointermove", mv); pillEl.addEventListener("pointerup", up); pillEl.addEventListener("pointercancel", up);
 });
+pillEl.addEventListener("contextmenu", (e) => { e.preventDefault(); openPanel("altron"); listen(); });
+pillEl.addEventListener("wheel", (e) => { const v = S.status.vol; if (!v) return; v.v = clamp(v.v + (e.deltaY < 0 ? 4 : -4), 0, 100); call("vol", { v: v.v }); notify(`Громкость ${v.v}%`, 1200); }, { passive: true });
 
-async function boot() {
-  ui.state = await window.aether.invoke("state:get");
-  if (!ui.state.shelf) ui.state.shelf = [];
-  ui.volume = await window.aether.invoke("volume:get");
-  try { ui.weather = await window.aether.invoke("weather:get"); } catch { ui.weather = null; }
-  try { ui.net = await window.aether.invoke("net:status"); } catch { ui.net = null; }
-  ui.models = await window.aether.invoke("models:list");
-  ui.stats = await window.aether.invoke("sys:stats");
-  ui.media = await window.aether.invoke("media:status");
-  render();
-  setInterval(async () => {
-    ui.media = await window.aether.invoke("media:status");
-    if (ui.timer > 0) ui.timer -= 1;
-    if (ui.mode === "pill" && !drag) render();
-  }, 1000);
-  window.aether.on("clip", (item) => { ui.state.clipboard.unshift(item); flash("Скопировано в буфер обмена"); });
-  window.aether.on("cursor", (cursor) => { lastCursor = cursor; aimEyes(cursor); });
-  setInterval(async () => {
-    try {
-      const mic = await window.aether.invoke("mic:status");
-      if (mic.active !== ui.mic) {
-        ui.mic = mic.active;
-        if (ui.mode === "pill") render();
-      }
-    } catch {}
-  }, 2000);
-  window.addEventListener("mousemove", (e) => {
-    if (!drag || ui.mode !== "pill") return;
-    const dx = e.screenX - drag.x;
-    const dy = e.screenY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
-    if (!drag.moved) return;
-    drag.x = e.screenX;
-    drag.y = e.screenY;
-  });
-  window.addEventListener("mouseup", async () => {
-    if (!drag) return;
-    const moved = drag.moved;
-    drag = null;
-    if (!moved) {
-      /* click path still ends the drag follow */
-    }
-    suppressClick = moved;
-    if (!moved) {
-      await window.aether.invoke("window:drag-end");
-      return;
-    }
-    const res = await window.aether.invoke("window:drag-end");
-    ui.vertical = Boolean(res.vertical);
-    render();
-  });
-  window.aether.on("t9-key", (line) => {
-    if (!ui.state.settings.t9) return;
-    if (line === "BACK") ui.t9word = ui.t9word.slice(0, -1);
-    else if (line === "SPACE" || line === "ENTER") ui.t9word = "";
-    else if (line.startsWith("CHAR ")) ui.t9word += line.slice(5);
-    if (ui.mode === "pill") render();
-  });
-  window.aether.on("hotkey", (name) => {
-    if (name === "search") { ui.tab = "music"; setMode("panel"); }
-    if (name === "listen") listenAltron();
-    if (name === "stop") ui.agentLog = "Агент остановлен";
-    if (name === "collapse" && ui.mode !== "pill") collapse();
+/* ---------- панель ---------- */
+const TABS = () => [["home", "house", "Главная"], ["music", "music", "Музыка"], ["altron", "bot", set().assistantName], ["ai", "sparkles", "ИИ-чат"], ["weather", "cloud-sun", "Погода"], ["clip", "clipboard", "Буфер"], ["widgets", "layout-grid", "Виджеты"], ["news", "newspaper", "Новости"], ...(P.desk ? [["pc", "monitor", "Компьютер"]] : []), ["settings", "settings", "Настройки"]];
+function drawTabs() {
+  $("#top").innerHTML = (P.desk ? `<button class="ib f" data-a="launcher" title="Поиск (Alt+Q)">${ic("search")}</button>` : "") + `<nav id="tabs">${TABS().map(([id, i, n]) => `<button class="tab ${S.tab === id ? "on" : ""}" data-a="tab" data-v="${id}" title="${esc(n)}">${ic(i)}<span>${esc(n)}</span></button>`).join("")}</nav>` + (P.desk ? `<button class="ib f" data-a="close" title="Свернуть (Esc)">${ic("chevron-up")}</button>` : "");
+  $("#mtitle").classList.toggle("h", S.tab === "home");
+  $("#mtitle").textContent = (TABS().find((t) => t[0] === S.tab) || [])[2];
+  if (!P.desk) { const on = $(".tab.on"); const n = $("#tabs"); if (on) n.scrollLeft = on.offsetLeft - n.offsetLeft - (n.clientWidth - on.offsetWidth) / 2; }
+}
+function render(keep) {
+  if (!S.open) return;
+  const v = VIEWS[S.tab], top = body.scrollTop, sc = $$(".scroll", body).map((e) => e.scrollTop);
+  body.className = (v.fill ? "fill " : "") + (v.mscroll ? "mscroll " : "") + (keep ? "" : "enter");
+  body.innerHTML = v.html();
+  if (keep) { body.scrollTop = top; $$(".scroll", body).forEach((e, i) => (e.scrollTop = sc[i] || 0)); } else body.scrollTop = 0;
+  $$("input[type=range]", body).forEach(fillRange);
+  v.after && v.after(keep);
+}
+const refresh = (tab) => { if (S.open && S.tab === tab && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.type !== "range" && body.contains(document.activeElement))) render(true); };
+function go(tab) { S.tab = tab; closeMenu(); drawTabs(); render(); VIEWS[tab].load && VIEWS[tab].load(); }
+async function openPanel(tab) {
+  if (S.open) { if (tab) go(tab); return; }
+  if (set().glass) { const b = await Promise.race([call("backdrop").catch(() => ""), sleep(250)]); if (b) $(".bd i").style.backgroundImage = `url(${b})`; }
+  S.open = true; S.seen = Date.now();
+  island.classList.add("open"); island.classList.remove("pillmode");
+  P.send("expanded", true); P.send("focus");
+  layout(); go(tab || S.tab);
+}
+function closePanel() {
+  if (!P.desk || !S.open) return;
+  closeMenu(); S.open = false; S.seen = Date.now();
+  island.classList.remove("open"); island.classList.add("pillmode");
+  P.send("expanded", false); document.activeElement && document.activeElement.blur();
+  faceKey = ""; drawPill();
+  setTimeout(() => { if (!S.open) body.innerHTML = ""; }, 400);
+}
+
+/* ---------- меню и оверлеи ---------- */
+function closeMenu() { const m = $(".menu"); if (m) { m.remove(); syncRects(); } }
+function menu(anchor, items, value, pick) {
+  closeMenu();
+  const m = document.createElement("div"); m.className = "menu";
+  m.innerHTML = items.map(([v, n], i) => `<button data-i="${i}">${esc(n)}${v === value ? ic("check") : ""}</button>`).join("");
+  document.body.appendChild(m);
+  const r = anchor.getBoundingClientRect();
+  m.style.left = clamp(r.left, 8, innerWidth - m.offsetWidth - 8) + "px";
+  m.style.top = (r.bottom + m.offsetHeight + 8 > innerHeight ? Math.max(8, r.top - m.offsetHeight - 6) : r.bottom + 6) + "px";
+  m.onclick = (e) => { const b = e.target.closest("button"); if (b) { closeMenu(); pick(items[b.dataset.i][0]); } };
+  syncRects();
+}
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".menu")) closeMenu(); }, true);
+let overClose = null;
+function overlay(html, cls = "dim", onClose) { closeOver(); over.className = cls; over.innerHTML = html; over.hidden = false; overClose = onClose; syncRects(); P.send("focus"); }
+function closeOver() { if (over.hidden) return; over.hidden = true; over.innerHTML = ""; const f = overClose; overClose = null; f && f(); syncRects(); }
+over.addEventListener("pointerdown", (e) => { if (e.target === over) closeOver(); });
+function modal(html) { overlay(`<div class="modal glass">${html}</div>`); }
+function ask(title, okText = "Да") {
+  return new Promise((res) => {
+    let v = false;
+    overlay(`<div class="modal glass"><h2>${esc(title)}</h2><div class="row" style="justify-content:flex-end"><button class="btn" id="no">Отмена</button><button class="btn red" id="yes">${esc(okText)}</button></div></div>`, "dim", () => res(v));
+    $("#no").onclick = closeOver; $("#yes").onclick = () => { v = true; closeOver(); };
   });
 }
-boot();
+
+/* ---------- события ---------- */
+const ACT = { tab: (v) => go(v), close: closePanel, overclose: closeOver, url: (v) => { call("open", v); if (P.desk) closePanel(); } };
+const INP = {};
+document.addEventListener("click", (e) => { const el = e.target.closest("[data-a]"); if (el && ACT[el.dataset.a]) { e.stopPropagation(); ACT[el.dataset.a](el.dataset.v, el, e); } });
+function fillRange(r) { r.style.setProperty("--p", ((r.value - r.min) / (r.max - r.min)) * 100 + "%"); const o = r.parentElement.querySelector("output"); if (o) o.textContent = r.value + "%"; }
+document.addEventListener("input", (e) => {
+  const el = e.target; if (el.type === "range") fillRange(el);
+  if (el.dataset.in && INP[el.dataset.in]) INP[el.dataset.in](el.value, el, e);
+  t9(el, e);
+});
+document.addEventListener("change", (e) => { const el = e.target; if (el.dataset.ch && INP[el.dataset.ch]) INP[el.dataset.ch](el.value, el, e); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { if ($(".menu")) closeMenu(); else if (!over.hidden) closeOver(); else closePanel(); return; }
+  const el = e.target;
+  if (e.key === "Enter" && !e.shiftKey && el.dataset && el.dataset.enter) { e.preventDefault(); ACT[el.dataset.enter](el.value, el, e); }
+});
+document.addEventListener("pointermove", (e) => { const g = e.target.closest && e.target.closest(".glass"); if (g) { const r = g.getBoundingClientRect(); g.style.setProperty("--mx", e.clientX - r.left + "px"); g.style.setProperty("--my", e.clientY - r.top + "px"); } if (!P.desk) { cur = { x: e.clientX, y: e.clientY }; aim(); } });
+
+/* T9 внутри полей ввода */
+function t9(el, e) {
+  if (!el.hasAttribute || !el.hasAttribute("data-t9")) return;
+  let bar = $("#t9");
+  if (!set().t9) return;
+  const p = el.selectionStart, before = el.value.slice(0, p);
+  if (e.data === " ") { const m = before.match(/([а-яё]+) $/i); if (m) { const f = Core.fixWord(m[1]); if (f !== m[1]) { el.setRangeText(f, p - 1 - m[1].length, p - 1, "end"); el.selectionStart = el.selectionEnd = p - m[1].length + f.length; } } }
+  const w = (el.value.slice(0, el.selectionStart).match(/[а-яё]+$/i) || [""])[0], list = Core.suggest(w);
+  const host = el.closest(".composer"); if (!host) return;
+  if (!bar) { bar = document.createElement("div"); bar.id = "t9"; host.before(bar); }
+  bar.hidden = !list.length;
+  bar.innerHTML = list.map((s) => `<button class="btn s">${esc(s)}</button>`).join("");
+  bar.onpointerdown = (ev) => { const b = ev.target.closest("button"); if (!b) return; ev.preventDefault(); const q = el.selectionStart; el.setRangeText(b.textContent + " ", q - w.length, q, "end"); bar.hidden = true; el.dispatchEvent(new Event("input", { bubbles: true })); };
+}
+
+/* ---------- данные ---------- */
+async function loadWx() { try { S.wx = await Core.weather(set().lat, set().lon); S.wxErr = false; } catch { S.wxErr = true; } drawPill(); drawWidgets(); refresh("weather"); refresh("home"); }
+async function loadStatus() {
+  if (!P.desk) { try { S.dev = await call("device"); if (P.android) S.status.vol = await call("vol"); } catch {} return; }
+  try { const s = await call("status"); const was = S.status.mic; S.status = s; if (s.mic && !was && S.booted) notify("Микрофон: " + s.mic); drawPill(); } catch {}
+}
+
+/* локальный плеер */
+const audio = new Audio();
+let queue = [], qi = -1;
+function playLocal(list, i) {
+  if (S.sysMedia.playing) call("media", { c: "pause" });
+  queue = list; qi = (i + list.length) % list.length; const t = list[qi];
+  audio.src = t.src; audio.play().catch(() => { toast("Не удалось воспроизвести"); });
+  P.send("player", true); syncMedia();
+  if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, artwork: t.art ? [{ src: t.art }] : [] });
+}
+function stopLocal() { audio.pause(); audio.removeAttribute("src"); qi = -1; P.send("player", false); syncMedia(); }
+audio.onended = () => playLocal(queue, qi + 1);
+["play", "pause", "loadedmetadata"].forEach((e) => audio.addEventListener(e, () => syncMedia()));
+function syncMedia() {
+  const prev = S.media;
+  if (qi >= 0) { const t = queue[qi]; S.media = { ...t, playing: !audio.paused, position: audio.currentTime, duration: isFinite(audio.duration) ? audio.duration : 0, app: t.kind === "radio" ? "Радио" : "Фрагмент 30 сек", key: t.src, local: true }; }
+  else S.media = S.sysMedia;
+  const changed = prev.key !== S.media.key || prev.playing !== S.media.playing || prev.art !== S.media.art;
+  if (prev.key !== S.media.key) loadLyrics();
+  if (changed) { drawPill(); refresh("home"); refresh("music"); drawWidgets("music"); $("#pet").classList.toggle("dance", !!S.media.playing); }
+  tickMedia();
+}
+ACT.media = (c) => {
+  if (qi >= 0) { if (c === "next") playLocal(queue, qi + 1); else if (c === "prev") playLocal(queue, qi - 1); else if (c === "pause" || (c !== "play" && !audio.paused)) audio.pause(); else audio.play(); return; }
+  if (P.android) return call("media", { c });
+  if (c === "toggle") { S.media = { ...S.media, playing: !S.media.playing }; refresh("home"); refresh("music"); drawWidgets("music"); }
+  call("media", { c });
+};
+function seek(t) { if (qi >= 0) audio.currentTime = t; else call("media", { c: "seek", t }); S.media.position = t; tickMedia(); }
+async function loadLyrics() {
+  const m = S.media; S.lyr = null; S.lyrLoad = false;
+  if (!m.title || m.kind === "radio") return;
+  S.lyrLoad = true; const k = m.key;
+  const l = await Core.lyrics(m.title, m.artist).catch(() => null);
+  if (S.media.key !== k) return;
+  S.lyr = l; S.lyrLoad = false; refresh("music");
+}
+function tickMedia() {
+  const m = S.media, pct = m.duration ? clamp((m.position / m.duration) * 100, 0, 100) : 0;
+  $$("[data-m=bar]").forEach((e) => (e.style.width = pct + "%"));
+  $$("[data-m=pos]").forEach((e) => (e.textContent = mmss(m.position)));
+  $$("[data-m=dur]").forEach((e) => (e.textContent = m.kind === "radio" ? "LIVE" : mmss(m.duration)));
+  const L = $("#lyr");
+  if (L && S.lyr && S.lyr.synced && !m.local) {
+    let i = -1; S.lyr.lines.forEach((l, j) => { if (l.t <= m.position + 0.3) i = j; });
+    const on = L.children[i]; if (on && !on.classList.contains("on")) { $$(".on", L).forEach((e) => e.classList.remove("on")); on.classList.add("on"); L.scrollTop = on.offsetTop - L.offsetTop - L.clientHeight / 2 + 12; }
+  }
+}
+
+/* таймер */
+function startTimer(sec) { S.timer = Date.now() + sec * 1000; S.timerTotal = sec; drawPill(); refresh("widgets"); drawWidgets("timer"); }
+function chime() { const c = new AudioContext(); [0, 0.25, 0.5, 1, 1.25, 1.5].forEach((t, i) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = [880, 1100, 1320][i % 3]; g.gain.setValueAtTime(0.2, c.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + t + 0.4); o.connect(g).connect(c.destination); o.start(c.currentTime + t); o.stop(c.currentTime + t + 0.4); }); }
+
+/* ---------- Альтрон ---------- */
+let orb = null, runId = 0;
+Voice.onlevel = (l) => { if (orb) orb.level = l; };
+function amode(m, text) {
+  S.amode = m; S.astat = text || "";
+  if (orb) orb.mode = m;
+  const s = $("#astat"); if (s) s.textContent = S.astat || idleText();
+  $$("[data-busy]").forEach((e) => (e.hidden = m === "idle")); $$("[data-idle]").forEach((e) => (e.hidden = m !== "idle"));
+  const mic = $("#amic"); if (mic) mic.classList.toggle("rec", m === "listen");
+  const hud = $("#hud");
+  if (P.desk && S.away && m !== "idle") { hud.hidden = false; hud.innerHTML = `<span class="eq"><i></i><i></i><i></i><i></i></span><span class="ell">${esc(S.astat)}</span><button class="btn s red" data-a="astop">${ic("square")}Стоп</button>`; }
+  else hud.hidden = true;
+  drawPill();
+}
+const idleText = () => (P.desk ? "Нажмите на сферу или Alt+A" : "Нажмите на сферу и говорите");
+async function speak(text, force) {
+  if ((!set().speak && !force) || !text) return;
+  const id = runId; Voice.pause(true);
+  try {
+    if (P.desk) { const b = await call("tts", text); if (id !== runId) return; amode("speak", text); await (b ? Voice.play(b) : Voice.fallback(text)); }
+    else if (P.android) { amode("speak", "Говорю…"); await call("say", text); }
+    else { amode("speak", "Говорю…"); await Voice.fallback(text); }
+  } catch {} finally { setTimeout(() => Voice.pause(false), 300); }
+}
+async function hear() {
+  if (P.desk) {
+    call("asr:load").catch(() => {});
+    const d = await Voice.once(); if (!d) return "";
+    amode("think", "Распознаю…");
+    return call("asr", { samples: d, rate: 16000 });
+  }
+  if (P.android) return call("listen");
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!R) throw new Error("Этот браузер не поддерживает распознавание речи. Откройте в Chrome или напишите команду.");
+  return new Promise((res, rej) => { const r = new R(); r.lang = "ru-RU"; let t = ""; r.onresult = (e) => (t = e.results[0][0].transcript); r.onerror = (e) => (e.error === "no-speech" || e.error === "aborted" ? res("") : rej(new Error("Микрофон недоступен"))); r.onend = () => res(t); S.webRec = r; r.start(); });
+}
+async function listen() {
+  if (S.amode === "listen") { if (P.desk) Voice.end(true); else if (P.android) call("unlisten"); else S.webRec && S.webRec.stop(); return; }
+  stopAgent(); const id = ++runId;
+  amode("listen", "Слушаю…");
+  try {
+    const t = await hear(); if (id !== runId) return;
+    if (!t) { amode("idle"); notify("Я ничего не услышал"); return; }
+    await command(t, true);
+  } catch (e) { if (id !== runId) return; amode("idle"); pushChat({ role: "assistant", text: /Permission|NotFound|device/i.test(e.message) ? "Нет доступа к микрофону. Проверьте, что он подключён и разрешён." : e.message.replace(/^Error invoking.*?: (Error: )?/, ""), error: true }); }
+}
+function pushChat(m) { S.chat.push(m); S.chat = S.chat.slice(-60); drawChat(); }
+async function command(text, voice) {
+  text = String(text || "").trim(); if (!text) return;
+  stopAgent(); const id = ++runId;
+  const history = S.chat.filter((m) => !m.error).slice(-8).map(({ role, text }) => ({ role, text }));
+  pushChat({ role: "user", text });
+  amode("think", "Думаю…"); drawChat();
+  let r;
+  try { r = await call("agent", { text, history }); } catch (e) { r = { text: "Не удалось выполнить запрос.", error: true }; }
+  if (id !== runId) return;
+  S.chat.push({ role: "assistant", ...r });
+  amode("idle"); drawChat();
+  if (S.away) { S.away = false; if (r.error) openPanel("altron"); else notify(r.text, 4000); }
+  if (voice || set().speakTyped) { await speak(r.text); if (id === runId) amode("idle"); }
+}
+function stopAgent() {
+  runId++; Voice.hush(); if (P.desk) { Voice.end(false); call("stop"); } else if (P.android) { call("hush"); if (S.amode === "listen") call("unlisten"); }
+  S.away = false; amode("idle"); drawChat();
+}
+ACT.listen = listen; ACT.astop = stopAgent;
+async function wakeLoop() {
+  if (!P.desk) return;
+  if (!set().wake) { if (Voice.mode === "wake") Voice.stop(); drawPill(); return; }
+  if (Voice.mode) return;
+  try {
+    await call("asr:load");
+    await Voice.loop("wake", async (d) => {
+      if (S.amode !== "idle") return;
+      const t = await call("asr", { samples: d, rate: 16000 });
+      const names = [Core.norm(set().assistantName), "альтрон", "алтрон", "ультрон", "ольтрон"].join("|");
+      const m = t.match(new RegExp("(" + names + ")[\\s,.!:-]*(.*)", "i"));
+      if (!m) return;
+      const rest = m[2].trim();
+      setTimeout(() => (rest.length > 2 ? command(rest, true) : listen()), 50);
+    });
+  } catch (e) { toast("Не удалось включить постоянное прослушивание"); }
+  drawPill();
+}
+P.on("agent", ({ type, data }) => {
+  if (type === "away") { S.away = true; closePanel(); amode("act", S.astat || "Выполняю…"); }
+  if (type === "step") amode(S.away ? "act" : "think", data);
+  if (type === "timer") startTimer(data);
+  if (type === "todo" && data) { S.st.todos.unshift({ id: Date.now(), t: data }); save(); drawWidgets("todo"); }
+});
+P.on("confirm", async (t) => call("confirmed", await ask(t, "Подтвердить")));
+
+/* ---------- питомец и снег ---------- */
+const pet = $("#pet"); let petX = 200, petDir = 1, petState = "idle", petUntil = 0, petId = "", lastMove = Date.now();
+function setupPet() {
+  const id = P.desk ? set().pet : "none";
+  if (id === petId) return; petId = id;
+  pet.hidden = !id || id === "none";
+  pet.innerHTML = pet.hidden ? "" : `<div class="flipbox" style="width:100%;height:100%">${Chars.pet(id)}</div><span class="zz">z z</span>`;
+  syncRects();
+}
+pet.onclick = () => { const h = document.createElement("span"); h.className = "heart"; h.textContent = "♥"; pet.appendChild(h); setTimeout(() => h.remove(), 1000); petState = "idle"; petUntil = Date.now() + 3000; };
+setInterval(() => {
+  if (pet.hidden) return;
+  const w = work(), now = Date.now(), sleepy = now - lastMove > 90000 && !S.media.playing;
+  if (now > petUntil) { petState = Math.random() < 0.55 && !S.media.playing ? "walk" : "idle"; petDir = Math.random() < 0.5 ? -1 : 1; petUntil = now + 2500 + Math.random() * 5000; }
+  if (sleepy) petState = "idle";
+  if (petState === "walk") { petX += petDir * 2.2; if (petX < w.x + 10 || petX > w.x + w.w - 74) { petDir *= -1; petX = clamp(petX, w.x + 10, w.x + w.w - 74); } }
+  pet.classList.toggle("walk", petState === "walk"); pet.classList.toggle("sleep", sleepy);
+  const fb = pet.firstChild; fb.classList.toggle("flip", petDir < 0); fb.style.transform = petDir < 0 ? "scaleX(-1)" : "";
+  pet.style.transform = `translate(${petX}px,${w.y + w.h - 80}px)`;
+}, 40);
+setInterval(syncRects, 200);
+
+let flakes = [], snowRaf = 0;
+function snowOn() {
+  const c = $("#snow"), n = holiday() ? Math.round(set().snow * (P.desk ? 1.5 : 0.6)) : 0;
+  cancelAnimationFrame(snowRaf); c.width = innerWidth; c.height = innerHeight;
+  const g = c.getContext("2d"); if (!n) return;
+  flakes = Array.from({ length: n }, () => ({ x: Math.random() * c.width, y: Math.random() * c.height, r: 1 + Math.random() * 2.4, p: Math.random() * 6 }));
+  let last = 0;
+  const f = (t) => { snowRaf = requestAnimationFrame(f); if (t - last < 33) return; last = t; g.clearRect(0, 0, c.width, c.height); g.fillStyle = "rgba(255,255,255,.75)"; g.beginPath(); for (const s of flakes) { s.y += s.r * 0.7; s.x += Math.sin(t / 1500 + s.p) * 0.5; if (s.y > c.height) { s.y = -5; s.x = Math.random() * c.width; } g.moveTo(s.x + s.r, s.y); g.arc(s.x, s.y, s.r, 0, 6.28); } g.fill(); };
+  snowRaf = requestAnimationFrame(f);
+}
+$("#deco").innerHTML = `<svg viewBox="0 0 240 22" preserveAspectRatio="none"><path d="M0 0 Q30 14 60 2 Q90 14 120 2 Q150 14 180 2 Q210 14 240 0" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/>${Array.from({ length: 12 }, (_, i) => { const x = 10 + i * 20, y = 3 + Math.sin(((x % 60) / 60) * Math.PI) * 6; return `<circle cx="${x}" cy="${y}" r="2.6" fill="${["#ffd36e", "#ff6b6b", "#6ee7a0", "#6ec1ff"][i % 4]}" style="animation-delay:-${i * 0.37}s;filter:drop-shadow(0 0 3px currentColor)"/>`; }).join("")}</svg>`;
+
+/* ---------- запуск ---------- */
+async function boot() {
+  S.info = await call("init"); S.st = S.info.state; S.seen = Date.now();
+  if (P.desk) { homePos(); if (S.st.pos) pos = S.st.pos; } else { document.body.classList.add("mobile"); S.open = true; }
+  applyLook(); island.hidden = false;
+  if (!P.desk) go("home");
+  loadWx(); loadStatus().then(() => { S.booted = true; refresh("home"); });
+  call("models").then((m) => { S.models = m || []; });
+  call("apps").then((a) => (S.apps = a || [])).catch(() => {});
+  drawWidgets(); wakeLoop();
+  if (!set().located) { set().located = true; save(); if (set().city === "Москва") Core.locate().then((c) => { if (c.city && c.lat != null) { Object.assign(set(), c); save(); loadWx(); } }).catch(() => {}); }
+  let n = 0;
+  setInterval(() => {
+    n++;
+    if (S.timer && Date.now() >= S.timer) { S.timer = 0; chime(); S.ev = ""; const d = set().dnd; set().dnd = false; notify("⏰ Таймер завершён", 8000); set().dnd = d; refresh("widgets"); drawWidgets("timer"); }
+    if (qi >= 0) syncMedia();
+    if (!S.open) drawPill();
+    $$("[data-clock]").forEach((e) => (e.textContent = hm()));
+    $$("[data-timer]").forEach((e) => (e.textContent = mmss(Math.ceil((S.timer - Date.now()) / 1000))));
+    if (P.desk && n % 3 === 0) loadStatus();
+    if (P.desk && n % 2 === 0 && ((S.open && S.tab === "pc") || S.st.widgets.sys)) call("stats").then((s) => { S.stats = s; updStats(); });
+    if (n % 900 === 0) loadWx();
+  }, 1000);
+}
+P.on("cursor", (c) => { cur = c; lastMove = Date.now(); aim(); });
+P.on("media", (m) => { S.sysMedia = m; if (qi >= 0 && m.playing && audio.currentTime > 3) return stopLocal(); if (qi < 0) syncMedia(); });
+P.on("player", (c) => ACT.media(c));
+P.on("toast", notify);
+P.on("clip", ({ item, list }) => { S.st.clipboard = list; faceKey = ""; if (!S.open) notify(item.type === "image" ? "Изображение скопировано" : "Скопировано: " + item.text.trim().slice(0, 40)); drawPill(); refresh("clip"); refresh("home"); drawWidgets("clip"); });
+P.on("blur", () => { if (S.open && set().autoCollapse && over.hidden && !S.picking && S.amode === "idle") closePanel(); });
+P.on("hotkey", (k) => {
+  if (k === "open") S.open ? closePanel() : openPanel();
+  if (k === "home") { homePos(); S.st.pos = null; save(); closePanel(); drawPill(); }
+  if (k === "search") over.hidden ? ACT.launcher() : closeOver();
+  if (k === "listen") listen();
+  if (k === "clip") S.open && S.tab === "clip" ? closePanel() : openPanel("clip");
+  if (k === "stop") { stopAgent(); closeOver(); notify("Остановлено"); }
+  if (k === "dictate") ACT.dictate();
+});
+P.on("back", () => { if ($(".menu")) closeMenu(); else if (!over.hidden) closeOver(); else if (S.tab !== "home") go("home"); });
+window.addEventListener("resize", () => { if (S.st) { layout(); snowOn(); } });
+window.addEventListener("DOMContentLoaded", boot);

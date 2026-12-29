@@ -2,12 +2,39 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https: http://127.0.0.1:*" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https: http://127.0.0.1:11434" />
   <title>Aether OS</title>
+  <link rel="icon" href="icon.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div id="app"></div>
+  <canvas id="snow"></canvas>
+  <div id="widgets"></div>
+  <div id="pet" hidden></div>
+  <div id="island" class="glass pillmode" hidden>
+    <div class="bd"><i></i><b></b></div>
+    <div id="snowcap"></div>
+    <div id="deco"></div>
+    <div id="pill"><div class="face" id="pface"></div><div id="ptime"></div><div id="pright"></div></div>
+    <div id="panel">
+      <div id="top"></div>
+      <div id="body"></div>
+      <div id="mtitle" hidden></div>
+    </div>
+  </div>
+  <div id="hud" class="glass" hidden></div>
+  <div id="caps" hidden></div>
+  <div id="over" hidden></div>
+  <div id="toast"></div>
+  <script src="icons.js"></script>
+  <script src="qrcode.js"></script>
+  <script src="core.js"></script>
+  <script src="platform.js"></script>
+  <script src="chars.js"></script>
+  <script src="orb.js"></script>
+  <script src="voice.js"></script>
   <script src="app.js"></script>
+  <script src="views.js"></script>
 </body>
 </html>
