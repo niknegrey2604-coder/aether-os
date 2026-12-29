@@ -35,7 +35,7 @@ VIEWS.home = {
         ["power", "power", "Питание", "", false, s.battery >= 0 ? `${s.battery}%` : "Сон, выкл."],
         ["standby", "clock", "Ожидание", "", false, "Часы"]
       ];
-      tools = [["area", "crop", "Область", "#3b9dff"], ["full", "maximize", "Весь экран", "#b57bff"], ["ocr", "scan-text", "Текст", "#f0a35e"], ["rec", "video", S.rec ? "Стоп" : "Запись", "#ff5a50"], ["phone", "smartphone", "Телефон", "#34d36b"], ["pick", "pipette", "Пипетка", "#ff5c8a"], ["caps", "captions", "Субтитры", "#f5c518"], ["dictate", "audio-lines", "Диктовка", "#2dd4d4"]];
+      tools = [["area", "crop", "Область", "#3b9dff"], ["full", "maximize", "Весь экран", "#b57bff"], ["ocr", "scan-text", "Текст", "#f0a35e"], ["rec", "video", S.rec ? "Стоп" : "Запись", "#ff5a50"], ["screen", "languages", "Экран", "#34d36b"], ["pick", "pipette", "Пипетка", "#ff5c8a"], ["caps", "captions", "Субтитры", "#f5c518"], ["dictate", "audio-lines", "Диктовка", "#2dd4d4"]];
     } else {
       tiles = P.android ? [["a:wifi", "wifi", "Wi-Fi", "#0a84ff", S.dev && S.dev.wifi, "Настройки"], ["a:bluetooth", "bluetooth", "Bluetooth", "#0a84ff", false, "Настройки"], ["torch", "zap", "Фонарик", "#ff9f0a", U.torch, U.torch ? "Вкл." : "Выкл."], ["a:sound", "volume-2", "Звук", "#ec4899", false, "Настройки"]] : [];
       tools = [["listen", "mic", "Голос", "#ff5a50"], ["standby", "clock", "Часы", "#3b9dff"], ["t:widgets", "timer", "Таймер", "#f0a35e"], ["t:ai", "sparkles", "ИИ-чат", "#b57bff"], ["tr", "languages", "Перевод", "#34d36b"], ["t:clip", "clipboard", "Буфер", "#2dd4d4"], ["radio", "radio", "Радио", "#ff5c8a"], ["t:news", "newspaper", "Новости", "#f5c518"]];
@@ -87,6 +87,7 @@ ACT.tool = async (id) => {
   if (id === "listen") { go("altron"); return listen(); }
   if (id === "radio") { U.mtab = "radio"; U.mres = null; U.mq = ""; return go("music"); }
   if (id === "tr") { U.ctab = "text"; return go("clip"); }
+  if (id === "screen") { closePanel(); return translateScreen(S.tr ? { off: true } : {}); }
   if (id === "full") { closePanel(); await sleep(500); try { await call("shot"); notify("Скриншот сохранён в Изображения › Aether"); } catch { notify("Не удалось сделать скриншот"); } return; }
   if (id === "area" || id === "ocr" || id === "pick") return cropper(id);
   if (id === "phone") return phoneShare();
@@ -196,30 +197,32 @@ async function msearch() {
 
 /* ================= Альтрон ================= */
 const VOICES = [["altron", "Альтрон (низкий)"], ["dmitry", "Дмитрий"], ["svetlana", "Светлана"], ["andrew", "Эндрю"], ["ava", "Ава"]];
-const modelList = () => [["cloud", "Авто (облако)"], ...S.models.map((m) => [m, m + " · локально"]), ...(S.info.hasKey || set().apiUrl ? [["custom", "Своя: " + (set().apiModel || "API")]] : [])];
+const modelList = () => [["cloud", "Авто (облако)"], ...S.models.map((m) => [m, m + " · локально"]), ...(S.info.hasKey || set().apiUrl ? [["custom", "Своя: " + (set().apiModel || "API")]] : []), ["paid", "Платная модель…"]];
 const modelBtn = () => `<button class="btn s" data-a="model">${ic("cpu")}<span class="ell" style="max-width:150px">${esc((modelList().find((m) => m[0] === set().model) || [0, set().model])[1])}</span>${ic("chevron-down")}</button>`;
-ACT.model = (_, el) => menu(el, modelList(), set().model, (v) => { setting("model", v); render(true); });
+ACT.model = (_, el) => menu(el, modelList(), set().model, (v) => { if (v === "paid") { U.spage = "ai"; return openPanel("settings"); } setting("model", v); render(true); });
 const HINTS = () => P.desk ? [["mouse-pointer-2", "Переведи курсор в центр экрана"], ["app-window", "Открой Telegram мышкой"], ["play", "Включи на ютубе lofi hip hop"], ["eye", "Что сейчас на экране?"], ["globe", "Открой сайт grok.com"], ["timer", "Поставь таймер на 5 минут"]] : [["cloud-sun", "Какая погода?"], ["play", "Найди на ютубе lofi"], ["timer", "Поставь таймер на 5 минут"], ["sparkles", "Расскажи интересный факт о космосе"]];
 VIEWS.altron = {
   fill: true,
   html: () => `<div class="alt"><div class="stage"><canvas id="orb" data-a="listen" title="Нажмите и говорите"></canvas><h2>${esc(set().assistantName)}</h2><div class="mut" id="astat" style="min-height:38px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden"></div>
     <div class="row wrap" style="justify-content:center"><button class="btn pri" data-a="listen" data-idle>${ic("mic")}Слушать</button><button class="btn red" data-a="astop" data-busy hidden>${ic("square")}Стоп</button><button class="ib f" data-a="voiceToggle" title="Озвучивать ответы">${ic(set().speak ? "volume-2" : "volume-x")}</button><button class="ib f" data-a="aclear" title="Очистить">${ic("trash-2")}</button></div>
     <div class="hide-m" style="margin-top:6px">${modelBtn()}</div>
-    ${P.desk ? `<div class="row hide-m" style="margin-top:auto;text-align:left"><div class="grow sm"><b>Отклик на имя</b><div class="mut">Скажите «${esc(set().assistantName)}»</div></div>${sw("wake")}</div><div class="mut sm hide-m">Экстренная остановка <kbd>Ctrl+Shift+X</kbd></div>` : ""}</div>
+    ${P.desk ? `<button class="btn s ${set().control ? "pri" : ""}" data-a="access" style="margin-top:8px">${set().control ? "Полный доступ включён" : "Дать полный доступ"}</button><button class="btn s" data-a="tr" style="margin-top:6px">${ic("languages")}${S.tr ? "Выключить перевод" : "Перевести экран"}</button><div class="row hide-m" style="margin-top:auto;text-align:left"><div class="grow sm"><b>Отклик на имя</b><div class="mut">После ответа микрофон команды выключается</div></div>${sw("wake")}</div><div class="mut sm hide-m">Экстренная остановка <kbd>Ctrl+Shift+X</kbd></div>` : ""}</div>
     <div class="col" style="min-height:0;gap:8px"><div class="chat" id="chat"></div><div class="composer"><textarea id="aq" rows="1" placeholder="Команда или вопрос…" data-enter="asend" data-in="grow" data-t9></textarea><button class="ib" id="amic" data-a="listen">${ic("mic")}</button><button class="ib go" data-a="asend">${ic("send")}</button></div></div></div>`,
   after() { orb = Orb($("#orb")); amode(S.amode, S.astat); drawChat(); if (P.desk) { $("#aq").focus(); call("asr:load").catch(() => {}); } }
 };
 function drawChat() {
   const c = $("#chat"); if (!c) return;
   const busy = S.amode === "think" || S.amode === "act";
-  c.innerHTML = (S.chat.length ? S.chat.map((m) => `<div class="msg ${m.role === "user" ? "u" : ""} ${m.error ? "e" : ""}">${esc(m.text)}${(m.steps || []).filter((s) => !m.text.includes(s)).map((s) => `<div class="st">${ic("check")}${esc(s)}</div>`).join("")}</div>`).join("") : `<div class="mut" style="margin:auto 0 4px">Попробуйте сказать:</div><div class="g2e" style="gap:8px">${HINTS().map(([i, t]) => `<button class="hint" data-a="hint" data-v="${esc(t)}">${ic(i)}${esc(t)}</button>`).join("")}</div>`) + (busy && S.chat.length && S.chat[S.chat.length - 1].role === "user" ? `<div class="msg dots"><i></i><i></i><i></i></div>` : "");
+  c.innerHTML = (S.chat.length ? S.chat.map((m) => `<div class="msg ${m.role === "user" ? "u" : ""} ${m.error ? "e" : ""}">${esc(m.text)}${m.img ? `<img src="${esc(m.img)}" alt="" style="display:block;max-width:100%;border-radius:12px;margin-top:8px">` : ""}${m.video ? `<video src="${esc(m.video)}" controls style="display:block;max-width:100%;border-radius:12px;margin-top:8px"></video>` : ""}${(m.steps || []).filter((s) => !m.text.includes(s)).map((s) => `<div class="st">${ic("check")}${esc(s)}</div>`).join("")}</div>`).join("") : `<div class="mut" style="margin:auto 0 4px">Попробуйте сказать:</div><div class="g2e" style="gap:8px">${HINTS().map(([i, t]) => `<button class="hint" data-a="hint" data-v="${esc(t)}">${ic(i)}${esc(t)}</button>`).join("")}</div>`) + (busy && S.chat.length && S.chat[S.chat.length - 1].role === "user" ? `<div class="msg dots"><i></i><i></i><i></i></div>` : "");
   c.scrollTop = c.scrollHeight;
 }
 INP.grow = (_, el) => { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; };
 ACT.asend = () => { const q = $("#aq"), t = q.value; q.value = ""; INP.grow(0, q); const b = $("#t9"); if (b) b.hidden = true; command(t); };
 ACT.hint = (t) => command(t);
 ACT.aclear = () => { S.chat = []; drawChat(); };
-ACT.voiceToggle = (_, el) => { setting("speak", !set().speak); if (!set().speak) Voice.hush(); el.innerHTML = ic(set().speak ? "volume-2" : "volume-x"); };
+ACT.voiceToggle = (_, el) => { const on = !set().speak; setting("speak", on); setting("speakTyped", on); if (!on) Voice.hush(); el.innerHTML = ic(on ? "volume-2" : "volume-x"); };
+ACT.access = () => { setting("control", !set().control); toast(set().control ? "Альтрону дан полный доступ к компьютеру" : "Управление компьютером выключено"); render(true); };
+ACT.tr = () => translateScreen(S.tr ? { off: true } : {});
 
 /* ================= ИИ-чат ================= */
 function md(src) {
@@ -413,6 +416,22 @@ ACT.ntopic = (k) => { U.ntopic = k; render(); VIEWS.news.load(); };
 ACT.nre = () => VIEWS.news.load(true);
 ACT.nsum = () => { U.chatId = null; aiSend("Сделай краткую сводку главных новостей по этим заголовкам (5 пунктов):\n" + U.news[U.ntopic].slice(0, 15).map((n) => "- " + n.title).join("\n"), "Сводка новостей"); };
 
+/* ================= Приложения ================= */
+const APPCOL = ["#7c8cff", "#ff5c8a", "#34d36b", "#f5c518", "#38c6ff", "#b57bff", "#ff9f0a", "#2dd4d4"];
+VIEWS.apps = {
+  fill: true,
+  async load() { if (!S.apps.length) S.apps = await call("apps").catch(() => []) || []; refresh("apps"); },
+  html() {
+    const q = (U.appq || "").toLowerCase();
+    const list = (S.apps || []).filter((a) => !q || a.n.toLowerCase().includes(q)).slice(0, 120);
+    const m = S.media;
+    return `<div class="row" style="margin-bottom:10px"><input class="inp grow" placeholder="Найти приложение" value="${esc(U.appq || "")}" data-in="appq">${m.title ? `<span class="mut sm ell" style="max-width:180px">${esc(srcName(m.app))}</span>${controls(true)}` : ""}</div>
+    <div class="apps scroll">${list.map((a, i) => `<button class="app" data-a="launch" data-v="${esc(a.id)}"><i style="--c:${APPCOL[i % APPCOL.length]}">${esc((a.n || "?").slice(0, 1))}</i><span class="ell">${esc(a.n)}</span></button>`).join("") || empty("layout-grid", "Приложения не найдены")}</div>`;
+  }
+};
+INP.appq = (v) => { U.appq = v; refresh("apps"); const el = $("[data-in=appq]"); if (el) { el.focus(); el.setSelectionRange(v.length, v.length); } };
+ACT.launch = (id) => { const a = (S.apps || []).find((x) => x.id === id); if (a) { call("launch", a); closePanel(); } };
+
 /* ================= Компьютер ================= */
 const ring = (k, n, c) => `<div class="card gauge"><div class="ring" style="--c:${c}"><svg viewBox="0 0 92 92"><circle cx="46" cy="46" r="40" stroke="rgba(128,128,128,.2)"/><circle data-r="${k}" cx="46" cy="46" r="40" stroke-dasharray="251.3" stroke-dashoffset="251.3"/></svg><span data-p="${k}">—</span></div><b>${n}</b><span class="mut sm" data-s="${k}t">&nbsp;</span></div>`;
 function updStats() {
@@ -447,11 +466,11 @@ VIEWS.settings = {
   html() {
     const s = set(); let b = "";
     const card = (h) => `<div class="card" style="margin-bottom:12px;padding:4px 16px">${h}</div>`;
-    if (U.spage === "look") b = `<div class="themes" style="margin-bottom:14px">${Object.entries(THEMES).map(([k, t]) => `<button class="${s.theme === k ? "on" : ""}" data-a="theme" data-v="${k}"><i style="background:linear-gradient(135deg,${t[2]},${t[3]} 45%,rgb(${t[1]}) 46%)"></i>${t[0]}</button>`).join("")}</div>` + (P.desk ? card(`<div class="set" style="display:block"><b>Плотность стекла</b>${slider("opacity", s.opacity, ic("layers"), 30)}</div>` + srow("Размытие фона", "Живое стекло под открытой панелью", sw("glass")) + srow("Обложка вместо персонажа", "Показывать обложку трека в острове", sw("artFace")) + srow("Положение острова", "У бокового края остров становится вертикальным", `<button class="btn s" data-a="homepos">Вернуть наверх</button>`)) : "");
+    if (U.spage === "look") b = `<div class="themes" style="margin-bottom:14px">${Object.entries(THEMES).map(([k, t]) => `<button class="${s.theme === k ? "on" : ""}" data-a="theme" data-v="${k}"><i style="background:linear-gradient(135deg,${t[2]},${t[3]} 45%,rgb(${t[1]}) 46%)"></i>${t[0]}</button>`).join("")}</div>` + (P.desk ? card(`<div class="set" style="display:block"><b>Плотность стекла</b>${slider("opacity", s.opacity, ic("layers"), 30)}</div>` + srow("Размытие фона", "Живое стекло под открытой панелью", sw("glass")) + srow("Обложка вместо персонажа", "Показывать обложку трека в острове", sw("artFace")) + srow("Положение острова", "У бокового края остров становится вертикальным", `<button class="btn s" data-a="homepos">Вернуть наверх</button>`) + `<div class="set" style="display:block"><b>Размер острова</b><div class="mut sm" style="margin:4px 0 8px">Можно сделать меньше, больше, длиннее, шире или свернуть.</div><div class="chips"><button class="btn s" data-a="island" data-v="smaller">Меньше</button><button class="btn s" data-a="island" data-v="bigger">Больше</button><button class="btn s" data-a="island" data-v="wider">Шире</button><button class="btn s" data-a="island" data-v="narrow">Уже</button><button class="btn s" data-a="island" data-v="taller">Выше</button><button class="btn s" data-a="island" data-v="shorter">Ниже</button><button class="btn s" data-a="island" data-v="mini">${set().islandMin ? "Развернуть" : "Свернуть"}</button></div></div>`) : "");
     if (U.spage === "chars") b = (P.desk ? `<h3 style="margin-bottom:10px">Кто живёт в острове</h3><div class="chars" style="margin-bottom:18px">${Object.entries(Chars.C).map(([k, [n]]) => `<button class="${s.character === k ? "on" : ""}" data-a="char" data-v="${k}">${Chars.char(k) || `<span style="height:46px;display:grid;place-items:center">—</span>`}${n}</button>`).join("")}</div><h3>Питомец на экране</h3><p class="mut sm" style="margin-bottom:10px">Гуляет по панели задач, танцует под музыку и засыпает, когда вас нет.</p>` : `<h3 style="margin-bottom:10px">Питомец для виджета</h3>`) + `<div class="chars">${Object.entries(Chars.P).filter(([k]) => P.desk || k !== "none").map(([k, [n]]) => `<button class="${(P.desk ? s.pet : s.wpet || "mandarin") === k ? "on" : ""}" data-a="pet" data-v="${k}"><span class="petbox" style="display:grid;place-items:center">${Chars.pet(k) || "—"}</span>${n}</button>`).join("")}</div>`;
     if (U.spage === "hol") b = card(`<div class="set" style="display:block"><b>Новогоднее оформление</b><p class="mut sm" style="margin-bottom:10px">Гирлянда, снег и праздничные шапки. «По датам» — с 1 декабря по 14 января.</p>${seg("hol", s.holiday, [["dates", "По датам"], ["always", "Всегда"], ["off", "Выключено"]])}</div><div class="set" style="display:block"><b>Количество снега</b>${slider("snow", s.snow, ic("snowflake"))}</div>`);
-    if (U.spage === "voice") b = card(srow("Имя ассистента", "", `<input class="inp" style="width:170px" maxlength="16" value="${esc(s.assistantName)}" data-ch="aname">`) + srow("Озвучивать ответы", "Когда вы обращаетесь голосом", sw("speak")) + srow("Озвучивать и текстовые запросы", "", sw("speakTyped")) + (P.desk ? srow("Голос", "", `<button class="btn s" data-a="voice">${(VOICES.find((v) => v[0] === s.voice) || VOICES[0])[1]}${ic("chevron-down")}</button><button class="ib s f" data-a="vtest">${ic("play")}</button>`) + srow("Отклик на имя", "Микрофон слушает постоянно. Речь распознаётся на этом компьютере.", sw("wake")) + srow("Управление компьютером", "Мышь, клавиатура, запуск программ", sw("control")) + srow("VoiceStudio", "Отдельная программа для клонирования голоса", `<button class="btn s" data-a="studio">Открыть</button>`) : ""));
-    if (U.spage === "ai") b = card(srow("Модель", P.desk ? "Бесплатные облачные модели (OVHcloud, Pollinations) имеют лимит запросов. Когда он исчерпан, отвечает локальная Ollama." : "Бесплатные облачные модели (OVHcloud, Pollinations) имеют лимит запросов.", modelBtn())) + `<div class="card col"><h3>Свой API-ключ</h3><div class="mut sm">Для быстрых ответов без общих лимитов. У OpenRouter, Groq и Gemini есть бесплатный доступ.</div><div class="chips">${Core.PRESETS.map((p, i) => `<button class="btn s" data-a="preset" data-v="${i}">${p[0]}</button>`).join("")}</div><div id="keylink"></div><input class="inp" id="apiUrl" placeholder="Адрес OpenAI-совместимого API" value="${esc(s.apiUrl || "")}"><input class="inp" id="apiModel" placeholder="Модель (можно оставить пустым)" value="${esc(s.apiModel || "")}"><input class="inp" id="apiKey" type="password" placeholder="${S.info.hasKey ? "Ключ сохранён" : "API-ключ"}"><div class="row"><button class="btn pri" data-a="apisave">Сохранить</button>${s.apiUrl ? `<button class="btn" data-a="apidel">Удалить</button>` : ""}</div></div>`;
+    if (U.spage === "voice") b = card(srow("Имя ассистента", "", `<input class="inp" style="width:170px" maxlength="16" value="${esc(s.assistantName)}" data-ch="aname">`) + srow("Озвучивать ответы", "Когда вы обращаетесь голосом", sw("speak")) + srow("Озвучивать и текстовые запросы", "", sw("speakTyped")) + (P.desk ? srow("Голос", "", `<button class="btn s" data-a="voice">${(VOICES.find((v) => v[0] === s.voice) || VOICES[0])[1]}${ic("chevron-down")}</button><button class="ib s f" data-a="vtest">${ic("play")}</button>`) + srow("Отклик на имя", "После ответа микрофон команды выключается. Чтобы снова услышать имя, отклик оставляет ожидание. Выключите его, если микрофон должен быть полностью свободен.", sw("wake")) + srow("Полный доступ к компьютеру", "Мышь, клавиатура, экран, программы и сайты. Остановка: Ctrl+Shift+X", sw("control")) + srow("VoiceStudio", "Отдельная программа для клонирования голоса", `<button class="btn s" data-a="studio">Открыть</button>`) : ""));
+    if (U.spage === "ai") b = card(srow("Модель", P.desk ? "Бесплатные облачные модели (OVHcloud, Pollinations) имеют лимит запросов. Когда он исчерпан, отвечает локальная Ollama." : "Бесплатные облачные модели (OVHcloud, Pollinations) имеют лимит запросов.", modelBtn())) + `<div class="card col"><h3>Свой API-ключ</h3><div class="mut sm">Для быстрых ответов без общих лимитов. У OpenRouter, Groq и Gemini есть бесплатный доступ.</div><div class="chips">${Core.PRESETS.map((p, i) => `<button class="btn s" data-a="preset" data-v="${i}">${p[0]}</button>`).join("")}</div><div id="keylink"></div><input class="inp" id="apiUrl" placeholder="Адрес OpenAI-совместимого API" value="${esc(s.apiUrl || "")}"><input class="inp" id="apiModel" placeholder="Модель (можно оставить пустым)" value="${esc(s.apiModel || "")}"><input class="inp" id="apiKey" type="password" placeholder="${S.info.hasKey ? "Ключ сохранён" : "API-ключ"}"><div class="chips">${["gpt-4o", "gpt-4.1", "claude-3.5-sonnet", "gemini-2.0-flash", "llama-3.3-70b"].map((m) => `<button class="btn s" data-a="paidm" data-v="${m}">${m}</button>`).join("")}</div><div class="row"><button class="btn pri" data-a="apisave">Сохранить</button>${s.apiUrl ? `<button class="btn" data-a="apidel">Удалить</button>` : ""}</div><input class="inp" id="videoUrl" placeholder="Адрес видеомодели, если она есть" value="${esc(s.videoUrl || "")}"><button class="btn s" data-a="videosave">Сохранить видеомодель</button></div>`;
     if (U.spage === "keys") b = card([["Быстрый поиск", "Alt + Q"], ["Голосовая команда", "Alt + A"], ["Диктовка в любое поле", "Alt + D"], ["История буфера", "Alt + V"], ["Исправить раскладку выделенного", "Alt + L"], ["Остановить ассистента", "Ctrl + Shift + X"], ["Свернуть панель", "Esc"], ["Голос — правый клик по острову", "ПКМ"], ["Громкость над островом", "Колесо"]].map(([n, k]) => srow(n, "", `<kbd>${k}</kbd>`)).join(""));
     if (U.spage === "sys") b = card(srow("Ваше имя", "Для приветствия на главной", `<input class="inp" style="width:170px" maxlength="20" value="${esc(s.user || "")}" data-ch="user">`) + srow("Подсказки T9", "Автоисправление и подсказки в полях Aether", sw("t9")) + (P.desk ? srow("Сворачивать при клике мимо", "", sw("autoCollapse")) + srow("Запускать вместе с Windows", "", sw("autostart", S.info.autostart)) + srow("Резервная копия", "Настройки, заметки и чаты", `<button class="btn s" data-a="backup">Сохранить</button><button class="btn s" data-a="restore">Загрузить</button>`) : "")) + `<div class="row wrap"><span class="mut grow">Aether OS ${esc(S.info.version)}</span><button class="btn" data-a="url" data-v="https://github.com/niknegrey2604-coder/aether-os">${ic("github") && ""}GitHub</button>${P.desk ? `<button class="btn red" data-a="quit">${ic("log-out")}Выйти</button>` : ""}</div>`;
     return `<div class="sgrid"><div class="side">${SPAGES().map(([k, i, n]) => `<button class="${U.spage === k ? "on" : ""}" data-a="spage" data-v="${k}">${ic(i)}${n}</button>`).join("")}</div><div class="scroll" style="padding-right:6px">${b}</div></div>`;
@@ -468,6 +487,19 @@ INP.aname = (v) => { setting("assistantName", v.trim() || "Альтрон"); dra
 INP.user = (v) => setting("user", v.trim());
 const swBase = ACT.sw; ACT.sw = (k, el) => { if (k === "autostart") { S.info.autostart = !S.info.autostart; el.classList.toggle("on", S.info.autostart); return call("autostart", S.info.autostart); } swBase(k, el); };
 ACT.homepos = () => { homePos(); S.st.pos = null; save(); layout(); toast("Остров возвращён наверх"); };
+ACT.island = (v) => {
+  const s = set(); s.islandW = s.islandW || 220; s.islandH = s.islandH || 44;
+  if (v === "mini") s.islandMin = !s.islandMin;
+  if (v === "smaller") { s.islandW = clamp(s.islandW - 20, 160, 520); s.islandH = clamp(s.islandH - 4, 36, 72); s.islandMin = false; }
+  if (v === "bigger") { s.islandW = clamp(s.islandW + 20, 160, 520); s.islandH = clamp(s.islandH + 4, 36, 72); s.islandMin = false; }
+  if (v === "wider") s.islandW = clamp(s.islandW + 24, 160, 520);
+  if (v === "narrow") s.islandW = clamp(s.islandW - 24, 160, 520);
+  if (v === "taller") s.islandH = clamp(s.islandH + 4, 36, 72);
+  if (v === "shorter") s.islandH = clamp(s.islandH - 4, 36, 72);
+  save(); drawPill(); render(true);
+};
+ACT.paidm = (m) => { const el = $("#apiModel"); if (el) el.value = m; };
+ACT.videosave = () => { set().videoUrl = ($("#videoUrl").value || "").trim(); save(); toast(set().videoUrl ? "Видеомодель сохранена" : "Видеомодель не задана"); };
 ACT.voice = (_, el) => menu(el, VOICES, set().voice, (v) => { setting("voice", v); render(true); setTimeout(ACT.vtest, 400); });
 ACT.vtest = async () => { await speak(`Привет! Я ${set().assistantName}. Чем могу помочь?`, true); amode("idle"); };
 ACT.studio = () => { call("studio"); closePanel(); };

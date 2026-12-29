@@ -48,7 +48,7 @@ function applyLook() {
   const t = THEMES[set().theme] || THEMES.midnight, r = document.documentElement.style;
   r.setProperty("--bg", t[1]); r.setProperty("--ac", t[2]); r.setProperty("--ac2", t[3]); r.setProperty("--fg", t[4] ? "20,24,36" : "255,255,255");
   r.setProperty("--op", (set().opacity / 100).toFixed(2)); r.setProperty("color-scheme", t[4] ? "light" : "dark");
-  document.body.classList.toggle("light", !!t[4]); document.body.classList.toggle("holiday", holiday());
+  document.body.classList.toggle("light", !!t[4]); document.body.classList.toggle("holiday", holiday()); document.body.classList.toggle("snowy", holiday() && set().snow > 0);
   if (!set().glass) $(".bd i").style.backgroundImage = "";
   faceKey = ""; drawPill(); setupPet(); snowOn();
 }
@@ -57,10 +57,15 @@ function applyLook() {
 let pos = { x: 0, y: 0, side: "" }, geo = [0, 0, 0, 0], dragging = false;
 const work = () => { const w = S.info.work, b = S.info.bounds; return { x: w.x - b.x, y: w.y - b.y, w: w.width, h: w.height }; };
 function homePos() { const w = work(); pos = { x: w.x + w.w / 2, y: w.y + 10, side: "" }; }
+function islandCfg() { const s = set(); return { w: clamp(+s.islandW || 220, 160, 520), h: clamp(+s.islandH || 44, 36, 72), mini: !!s.islandMin }; }
 function pillSize() {
-  if (pos.side) return [60, 196];
-  const long = S.ev || (S.amode !== "idle" && S.astat) || (S.media.playing && S.media.title && !S.timer);
-  return [long ? clamp(150 + (S.ev || S.astat || S.media.title).length * 7.4, 290, 440) : 250, 50];
+  const c = islandCfg();
+  if (c.mini) return [c.h + 4, c.h + 4];
+  if (pos.side) return [Math.max(78, c.h + 34), Math.max(188, c.w - 20)];
+  const long = S.ev || (S.amode !== "idle" && S.astat);
+  const music = S.media.playing && !S.timer && !pos.side;
+  const w = long ? clamp(150 + String(S.ev || S.astat).length * 7.2, c.w, Math.max(c.w, 420)) : c.w + (music ? 78 : 0);
+  return [w, c.h];
 }
 function layout() {
   if (!P.desk) return;
@@ -82,7 +87,8 @@ function layout() {
   geo = [Math.round(x), Math.round(y), Math.round(W), Math.round(H)];
   island.style.width = W + "px"; island.style.height = H + "px"; island.style.transform = `translate(${geo[0]}px,${geo[1]}px)`;
   island.style.setProperty("--r", S.open ? "30px" : "26px");
-  island.classList.toggle("vert", !!pos.side && !S.open);
+  island.classList.toggle("vert", !!pos.side && !S.open && !islandCfg().mini);
+  island.classList.toggle("mini", islandCfg().mini && !S.open);
   const bd = $(".bd i"); bd.style.backgroundSize = `${innerWidth}px ${innerHeight}px`; bd.style.backgroundPosition = `${40 - geo[0]}px ${40 - geo[1]}px`;
   bd.style.display = S.open ? "" : "none";
   syncRects();
@@ -105,14 +111,24 @@ function drawPill() {
   const fk = [useArt ? m.art.length + m.title : ch, n].join();
   if (fk !== faceKey) { faceKey = fk; $("#pface").innerHTML = (useArt ? `<img src="${m.art}">` : Chars.char(ch)) + (n && ch !== "none" ? `<span class="badge">${Math.min(n, 99)}</span>` : ""); $("#pface").hidden = ch === "none" && !useArt; aim(); }
   let t = hm(), ev = false;
-  if (S.amode !== "idle" && S.astat) { t = S.astat; ev = true; } else if (S.ev) { t = S.ev; ev = true; } else if (S.rec) t = mmss((Date.now() - S.rec.at) / 1000); else if (S.timer) t = mmss(S.timer / 1000 - Date.now() / 1000 + 0.99); else if (m.playing && m.title && !pos.side) { t = m.title; ev = true; }
+  if (S.amode !== "idle" && S.astat) { t = S.astat; ev = true; } else if (S.ev) { t = S.ev; ev = true; } else if (S.rec) t = mmss((Date.now() - S.rec.at) / 1000); else if (S.timer) t = mmss(S.timer / 1000 - Date.now() / 1000 + 0.99);
   if (pos.side && ev) { t = S.amode === "listen" ? "•••" : hm(); ev = false; }
   const te = $("#ptime"); if (te.textContent !== t) { te.textContent = t; te.classList.toggle("ev", ev); }
   const c = S.wx && S.wx.current;
+  let left = "";
+  if (S.rec) left += `<span class="dot r" title="Идёт запись"></span>`;
+  if (S.amode === "listen" || Voice.mode === "once" || Voice.mode === "caps" || S.status.mic) left += `<span class="dot" title="Микрофон включён"></span>`;
+  else if (Voice.mode === "wake") left += `<span class="dot" title="Жду имя" style="opacity:.55"></span>`;
+  if (S.status.cam) left += `<span class="dot g" title="Камера активна"></span>`;
+  const leftEl = $("#pleft"); if (leftEl && leftEl.innerHTML !== left) leftEl.innerHTML = left;
+  const music = $("#pmusic");
+  if (music) {
+    const show = m.playing && !pos.side && !islandCfg().mini && S.amode === "idle" && !S.rec;
+    music.hidden = !show;
+    if (show && !music.childElementCount) music.innerHTML = `<button data-a="media" data-v="prev" title="Назад">${ic("skip-back")}</button><button data-a="media" data-v="toggle" title="Пауза">${ic("pause")}</button><button data-a="media" data-v="next" title="Дальше">${ic("skip-forward")}</button>`;
+    const pb = music.querySelector("[data-v=toggle]"); if (pb) pb.innerHTML = ic(m.playing ? "pause" : "play");
+  }
   let r = "";
-  if (S.rec) r += `<span class="dot r"></span>`;
-  if (S.status.mic || S.amode === "listen" || Voice.mode) r += `<span class="dot" title="Микрофон активен"></span>`;
-  if (S.status.cam) r += `<span class="dot g" title="Камера активна"></span>`;
   if (m.playing || S.amode !== "idle") r += `<span class="eq"><i></i><i></i><i></i><i></i></span>`;
   else if (c) r += ic(Core.WX(c.weather_code, c.is_day)[0]) + `<span>${deg(c.temperature_2m)}</span>`;
   if (r !== rightKey) { rightKey = r; $("#pright").innerHTML = r; }
@@ -131,12 +147,12 @@ function aim() {
 
 /* перетаскивание */
 pillEl.addEventListener("pointerdown", (e) => {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || e.target.closest("button")) return;
   pillEl.setPointerCapture(e.pointerId);
   const sx = e.clientX, sy = e.clientY, ox = geo[0] + geo[2] / 2, oy = geo[1];
   let moved = false;
   const mv = (e) => {
-    if (!moved && Math.hypot(e.clientX - sx, e.clientY - sy) < 6) return;
+    if (!moved && Math.hypot(e.clientX - sx, e.clientY - sy) < 12) return;
     if (!moved) { moved = dragging = true; island.classList.add("drag"); }
     const w = work(), side = e.clientX < w.x + 70 ? "l" : e.clientX > w.x + w.w - 70 ? "r" : "";
     if (side) pos = { x: e.clientX, y: e.clientY, side };
@@ -146,10 +162,11 @@ pillEl.addEventListener("pointerdown", (e) => {
   const wasSide = !!pos.side;
   const up = () => {
     pillEl.removeEventListener("pointermove", mv); pillEl.removeEventListener("pointerup", up); pillEl.removeEventListener("pointercancel", up);
-    if (!moved) return openPanel();
+    if (!moved) { if (islandCfg().mini) { set().islandMin = false; save(); drawPill(); return; } return openPanel(); }
     dragging = false; island.classList.remove("drag");
     const w = work();
     if (!pos.side) { pos.x = geo[0] + geo[2] / 2; pos.y = geo[1]; if (Math.abs(pos.x - (w.x + w.w / 2)) < 40) pos.x = w.x + w.w / 2; if (pos.y < w.y + 30) pos.y = w.y + 10; }
+    else pos.y = clamp(pos.y, w.y + 110, w.y + w.h - 110);
     S.st.pos = pos; save(); drawPill();
   };
   pillEl.addEventListener("pointermove", mv); pillEl.addEventListener("pointerup", up); pillEl.addEventListener("pointercancel", up);
@@ -158,7 +175,7 @@ pillEl.addEventListener("contextmenu", (e) => { e.preventDefault(); openPanel("a
 pillEl.addEventListener("wheel", (e) => { const v = S.status.vol; if (!v) return; v.v = clamp(v.v + (e.deltaY < 0 ? 4 : -4), 0, 100); call("vol", { v: v.v }); notify(`Громкость ${v.v}%`, 1200); }, { passive: true });
 
 /* ---------- панель ---------- */
-const TABS = () => [["home", "house", "Главная"], ["music", "music", "Музыка"], ["altron", "bot", set().assistantName], ["ai", "sparkles", "ИИ-чат"], ["weather", "cloud-sun", "Погода"], ["clip", "clipboard", "Буфер"], ["widgets", "layout-grid", "Виджеты"], ["news", "newspaper", "Новости"], ...(P.desk ? [["pc", "monitor", "Компьютер"]] : []), ["settings", "settings", "Настройки"]];
+const TABS = () => [["home", "house", "Главная"], ["music", "music", "Музыка"], ["altron", "bot", set().assistantName], ["ai", "sparkles", "ИИ-чат"], ["apps", "layout-grid", "Приложения"], ["weather", "cloud-sun", "Погода"], ["clip", "clipboard", "Буфер"], ["widgets", "layout-grid", "Виджеты"], ["news", "newspaper", "Новости"], ...(P.desk ? [["pc", "monitor", "Компьютер"]] : []), ["settings", "settings", "Настройки"]];
 function drawTabs() {
   $("#top").innerHTML = (P.desk ? `<button class="ib f" data-a="launcher" title="Поиск (Alt+Q)">${ic("search")}</button>` : "") + `<nav id="tabs">${TABS().map(([id, i, n]) => `<button class="tab ${S.tab === id ? "on" : ""}" data-a="tab" data-v="${id}" title="${esc(n)}">${ic(i)}<span>${esc(n)}</span></button>`).join("")}</nav>` + (P.desk ? `<button class="ib f" data-a="close" title="Свернуть (Esc)">${ic("chevron-up")}</button>` : "");
   $("#mtitle").classList.toggle("h", S.tab === "home");
@@ -328,11 +345,40 @@ function amode(m, text) {
   drawPill();
 }
 const idleText = () => (P.desk ? "Нажмите на сферу или Alt+A" : "Нажмите на сферу и говорите");
+function phrases(text) {
+  const clean = String(text).replace(/\s+/g, " ").trim();
+  const parts = clean.match(/[^.!?…]+[.!?…]*/g) || [clean];
+  const out = [];
+  for (const p of parts) {
+    const s = p.trim(); if (!s) continue;
+    if (out.length && (out[out.length - 1] + " " + s).length < 90) out[out.length - 1] += " " + s;
+    else out.push(s);
+  }
+  return out.length ? out : [clean];
+}
 async function speak(text, force) {
   if ((!set().speak && !force) || !text) return;
   const id = runId; Voice.pause(true);
+  amode("speak", "Говорю…");
   try {
-    if (P.desk) { const b = await call("tts", text); if (id !== runId) return; amode("speak", text); await (b ? Voice.play(b) : Voice.fallback(text)); }
+    if (P.desk) {
+      const parts = phrases(text);
+      let next = call("tts", parts[0]);
+      for (let i = 0; i < parts.length; i++) {
+        amode("speak", parts[i]);
+        const pending = next;
+        if (i + 1 < parts.length) next = call("tts", parts[i + 1]);
+        const b = await Promise.race([pending, sleep(900).then(() => null)]);
+        if (id !== runId) return;
+        if (b) await Voice.play(b);
+        else {
+          const late = pending.then((buf) => buf).catch(() => null);
+          const winner = await Promise.race([late, Voice.fallback(parts[i]).then(() => "spoken")]);
+          if (winner && winner !== "spoken" && id === runId) { Voice.hush(); await Voice.play(winner); }
+        }
+        if (id !== runId) return;
+      }
+    }
     else if (P.android) { amode("speak", "Говорю…"); await call("say", text); }
     else { amode("speak", "Говорю…"); await Voice.fallback(text); }
   } catch {} finally { setTimeout(() => Voice.pause(false), 300); }
@@ -372,7 +418,10 @@ async function command(text, voice) {
   S.chat.push({ role: "assistant", ...r });
   amode("idle"); drawChat();
   if (S.away) { S.away = false; if (r.error) openPanel("altron"); else notify(r.text, 4000); }
-  if (voice || set().speakTyped) { await speak(r.text); if (id === runId) amode("idle"); }
+  if (voice || set().speak || set().speakTyped) { await speak(r.text); if (id === runId) amode("idle"); }
+  if (id !== runId) return;
+  if (!set().wake) { Voice.stop(); drawPill(); }
+  else wakeLoop();
 }
 function stopAgent() {
   runId++; Voice.hush(); if (P.desk) { Voice.end(false); call("stop"); } else if (P.android) { call("hush"); if (S.amode === "listen") call("unlisten"); }
@@ -397,11 +446,67 @@ async function wakeLoop() {
   } catch (e) { toast("Не удалось включить постоянное прослушивание"); }
   drawPill();
 }
+let trTimer = 0, trBusy = false;
+async function translateScreen(opt = {}) {
+  const box = $("#tr"); if (!box) return;
+  if (opt.off) { S.tr = null; box.hidden = true; box.innerHTML = ""; clearInterval(trTimer); trTimer = 0; notify("Перевод экрана выключен"); return; }
+  if (!P.desk) return toast("Перевод экрана доступен на Windows");
+  S.tr = { to: opt.to || "" }; box.hidden = false;
+  await paintTranslation();
+  clearInterval(trTimer); trTimer = setInterval(() => { if (S.tr && !trBusy) paintTranslation(); }, 8000);
+}
+async function paintTranslation() {
+  if (!S.tr || trBusy) return;
+  trBusy = true;
+  const box = $("#tr");
+  try {
+    const shot = await call("screenocr");
+    if (!S.tr) return;
+    const seen = new Set();
+    const lines = (shot.lines || []).filter((l) => {
+      const t = (l.n || "").trim();
+      if (t.length < 2 || l.w < 8 || !/[a-zа-яё0-9]/i.test(t)) return false;
+      const k = Math.round(l.y0 / 8) + ":" + Math.round(l.x0 / 8);
+      if (seen.has(k)) return false; seen.add(k); return true;
+    }).slice(0, 70);
+    const to = S.tr.to || (/[а-я]/i.test(lines.map((l) => l.n).join(" ")) ? "en" : "ru");
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = "data:image/png;base64," + shot.png; });
+    const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height;
+    const g = cv.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0);
+    const scale = shot.scale || 1;
+    const html = [];
+    for (let i = 0; i < lines.length; i += 6) {
+      const chunk = lines.slice(i, i + 6);
+      const joined = chunk.map((l) => l.n).join("\n");
+      let translated = joined;
+      try { translated = await Core.translate(joined, to); } catch { translated = joined; }
+      const bits = String(translated).split("\n");
+      chunk.forEach((l, j) => {
+        const text = (bits[j] || "").trim(); if (!text) return;
+        const letters = (text.match(/[a-zа-яё]/gi) || []).length;
+        if (letters < 3 || letters / text.length < 0.5) return;
+        const px = Math.min(img.width - 1, Math.max(0, l.x0 + 2)), py = Math.min(img.height - 1, Math.max(0, l.y0 + 2));
+        const p = g.getImageData(px, py, 1, 1).data;
+        const bg = `rgb(${p[0]},${p[1]},${p[2]})`;
+        const fg = p[0] + p[1] + p[2] > 420 ? "#111" : "#fff";
+        const x = l.x0 / scale, y = l.y0 / scale, w = Math.max(12, l.w / scale), h = Math.max(10, l.h / scale);
+        html.push(`<span style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;font-size:${Math.max(10, h * 0.78)}px;background:${bg};color:${fg}">${esc(text)}</span>`);
+      });
+    }
+    if (!S.tr) return;
+    box.innerHTML = html.join(""); box.hidden = false;
+  } catch { if (S.tr) notify("Не удалось перевести экран"); }
+  finally { trBusy = false; if (S.tr && box) box.hidden = false; else if (box) box.hidden = true; }
+}
 P.on("agent", ({ type, data }) => {
   if (type === "away") { S.away = true; closePanel(); amode("act", S.astat || "Выполняю…"); }
   if (type === "step") amode(S.away ? "act" : "think", data);
   if (type === "timer") startTimer(data);
   if (type === "todo" && data) { S.st.todos.unshift({ id: Date.now(), t: data }); save(); drawWidgets("todo"); }
+  if (type === "translate") translateScreen(data || {});
+  if (type === "image" && data) { S.chat.push({ role: "assistant", text: "Картинка", img: data }); drawChat(); }
+  if (type === "video" && data) { S.chat.push({ role: "assistant", text: "Видео: " + data, video: data }); drawChat(); }
 });
 P.on("confirm", async (t) => call("confirmed", await ask(t, "Подтвердить")));
 
@@ -449,7 +554,8 @@ async function boot() {
   call("models").then((m) => { S.models = m || []; });
   call("apps").then((a) => (S.apps = a || [])).catch(() => {});
   drawWidgets(); wakeLoop();
-  if (!set().located) { set().located = true; save(); if (set().city === "Москва") Core.locate().then((c) => { if (c.city && c.lat != null) { Object.assign(set(), c); save(); loadWx(); } }).catch(() => {}); }
+  if (P.desk) call("tts:warm").catch(() => {});
+  if (set().city === "Лос-Анджелес") { Object.assign(set(), { city: "Москва", lat: 55.7558, lon: 37.6173, located: true, cityFixed: true }); save(); loadWx(); }
   let n = 0;
   setInterval(() => {
     n++;

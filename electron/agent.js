@@ -3,6 +3,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const PLAN = `Ты — {NAME}, голосовой ассистент, который управляет компьютером Windows. Сейчас {NOW}.
 Текст пользователя мог прийти из распознавания речи с ошибками: угадывай смысл (например "г рог точка ком" = grok.com, "ссор мыши" = курсор мыши).
+Сайты открывай по настоящему адресу на латинице: grok.com = https://grok.com, это англоязычный сайт Grok. Не подменяй известный сайт другим и не выдумывай русский адрес.
+Известные программы узнавай и по русскому, и по английскому названию: Photoshop, Telegram, Cursor, Premiere, Blender.
 Ответь ТОЛЬКО одним JSON-объектом: {"say":"короткий ответ по-русски","steps":[...]}.
 Если это обычный вопрос или разговор — steps пустой, а в say полный, но краткий ответ (1–3 предложения, без markdown).
 Если нужно действие — перечисли шаги по порядку, а в say коротко опиши, что делаешь. Никогда не утверждай, что действие выполнено, без соответствующего шага.
@@ -19,6 +21,7 @@ const PLAN = `Ты — {NAME}, голосовой ассистент, котор
 {"do":"window","op":"focus|min|max|close|left|right","name":"часть заголовка или программы (необязательно)"}
 {"do":"media","c":"play|pause|next|prev"} {"do":"volume","v":50} {"do":"volume","d":-10} {"do":"brightness","v":60}
 {"do":"screenshot"} {"do":"timer","sec":300} {"do":"weather"} {"do":"time"} {"do":"look","q":"вопрос об экране"}
+{"do":"screenTranslate","to":"en"} — перевести весь экран на месте {"do":"image","q":"описание"} {"do":"video","q":"описание"}
 {"do":"todo","text":"задача"} {"do":"wait","ms":1500}
 {"do":"power","a":"lock|sleep|reboot|shutdown"} — только по прямой просьбе.
 После открытия программы или сайта добавляй wait 2000 перед следующими действиями. Для ввода адреса в браузере используй шаг url.`;
@@ -183,6 +186,22 @@ module.exports = function createAgent(ctx) {
         if (site) { await ctx.open(site.url); return `Открыл ${site.name}.`; }
         fail(`Не нашёл программу «${s.name}».`);
       }
+      case "screenTranslate": {
+        if (s.off) { await ctx.ui("translate", { off: true }); return "Перевод экрана выключен."; }
+        await ctx.ui("translate", { to: s.to || "" });
+        return "Перевожу экран. Нажимайте как обычно: новые надписи тоже переводятся.";
+      }
+      case "image": {
+        const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(s.q || "картинка") + "?width=1024&height=1024&nologo=true&seed=" + Date.now();
+        await ctx.ui("image", url);
+        return "Картинка готова.";
+      }
+      case "video": {
+        const made = await ctx.video(s.q).catch((e) => ({ error: e.message }));
+        if (!made || made.error) return "Видеомодель не найдена. Добавьте адрес модели в настройках, и я смогу генерировать видео.";
+        await ctx.ui("video", made.url);
+        return "Видео готово.";
+      }
       case "url": {
         let u = String(s.url || ""); if (!/^https?:\/\//i.test(u)) u = "https://" + u;
         const host = new URL(u).hostname.replace(/^www\./, "");
@@ -231,6 +250,10 @@ module.exports = function createAgent(ctx) {
     const done = [];
     try {
       let steps = C.parse(text, ctx.settings().assistantName), say = "";
+      if (!steps) {
+        const d = C.domain(text);
+        if (d && /(открой|зайди|зайти|включи|перейди|сайт|site)/i.test(text)) steps = [{ do: "url", url: d.url, name: d.name }];
+      }
       const planned = !steps;
       if (planned) {
         log("Думаю…");
@@ -239,6 +262,8 @@ module.exports = function createAgent(ctx) {
         const j = C.parseJson(out);
         if (!j) return { text: out.replace(/<think>[\s\S]*?<\/think>/g, "").trim(), steps: [] };
         steps = Array.isArray(j.steps) ? j.steps.slice(0, 12) : []; say = String(j.say || "");
+        const named = C.domain(text) || C.findSite(text);
+        if (named) steps = steps.map((s) => s && s.do === "url" ? { ...s, url: named.url, name: named.name } : s);
         if (!steps.length) return { text: say || "Не знаю, что ответить.", steps: [] };
       }
       let last = "";

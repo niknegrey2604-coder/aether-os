@@ -8,4 +8,5 @@ android/app/build/
 *.jks
 *.apk
 dist2/
+dist3/
 electron/aether-helper.exe

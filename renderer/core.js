@@ -51,7 +51,20 @@
     ["reddit|реддит", "https://www.reddit.com", "Reddit"],
     ["pinterest|пинтерест", "https://www.pinterest.com", "Pinterest"],
     ["claude|клод", "https://claude.ai", "Claude"],
-    ["gemini|джемини|гемини", "https://gemini.google.com", "Gemini"]
+    ["gemini|джемини|гемини", "https://gemini.google.com", "Gemini"],
+    ["google maps|гугл карты", "https://maps.google.com", "Google Maps"],
+    ["yandex music|яндекс музыка", "https://music.yandex.ru", "Яндекс Музыка"],
+    ["vk music|вк музыка", "https://vk.com/audio", "VK Музыка"],
+    ["rutube|рутуб", "https://rutube.ru", "Rutube"],
+    ["dzen|дзен", "https://dzen.ru", "Дзен"],
+    ["gosuslugi|госуслуги", "https://www.gosuslugi.ru", "Госуслуги"],
+    ["aliexpress|алиэкспресс", "https://aliexpress.ru", "AliExpress"],
+    ["netflix|нетфликс", "https://www.netflix.com", "Netflix"],
+    ["spotify web", "https://open.spotify.com", "Spotify"],
+    ["notion|ноушен", "https://www.notion.so", "Notion"],
+    ["figma|фигма", "https://www.figma.com", "Figma"],
+    ["canva|канва", "https://www.canva.com", "Canva"],
+    ["wikipedia english", "https://en.wikipedia.org", "Wikipedia"]
   ];
   const APPS = [
     ["telegram|телеграм\\S*|телег[уа]|телеграмм\\S*|тг", "telegram", "Telegram", "https://web.telegram.org"],
@@ -73,7 +86,35 @@
     ["voicestudio|войс ?студи\\S*|голосовую студию", "voicestudio", "VoiceStudio", ""],
     ["roblox|роблокс", "roblox player|roblox", "Roblox", ""],
     ["minecraft|майнкрафт", "minecraft launcher|minecraft", "Minecraft", ""],
-    ["браузер", "browser", "Браузер", "https://www.google.com"]
+    ["браузер", "browser", "Браузер", "https://www.google.com"],
+    ["edge|эдж|microsoft edge", "microsoft edge|edge", "Microsoft Edge", ""],
+    ["firefox|фаерфокс|файрфокс", "firefox", "Firefox", ""],
+    ["opera|опера", "opera", "Opera", ""],
+    ["yandex browser|яндекс браузер|яндекс.браузер", "яндекс браузер|yandex", "Яндекс Браузер", ""],
+    ["vscode|vs code|вс код|вижуал студио код|visual studio code", "visual studio code|vscode", "Visual Studio Code", ""],
+    ["cursor|курсор ide", "cursor", "Cursor", ""],
+    ["powerpoint|пауэрпоинт|поверпоинт", "powerpoint", "PowerPoint", ""],
+    ["outlook|аутлук", "outlook", "Outlook", ""],
+    ["photoshop|фотошоп", "photoshop", "Photoshop", ""],
+    ["premiere|премьер", "premiere", "Premiere", ""],
+    ["after effects|афтер эффектс", "after effects", "After Effects", ""],
+    ["illustrator|иллюстратор", "illustrator", "Illustrator", ""],
+    ["adobe|адоб|creative cloud|креатив клауд", "adobe|creative cloud", "Adobe", ""],
+    ["blender|блендер", "blender", "Blender", ""],
+    ["vlc|влц", "vlc", "VLC", ""],
+    ["zoom|зум", "zoom", "Zoom", ""],
+    ["teams|тимс", "teams", "Teams", ""],
+    ["slack|слак", "slack", "Slack", ""],
+    ["notion app", "notion", "Notion", ""],
+    ["figma app", "figma", "Figma", ""],
+    ["epic|эпик|epic games", "epic games", "Epic Games", ""],
+    ["battle.net|батлнет", "battle.net", "Battle.net", ""],
+    ["capcut|капкат", "capcut", "CapCut", ""],
+    ["davinci|давинчи", "davinci", "DaVinci Resolve", ""],
+    ["winrar|винрар", "winrar", "WinRAR", ""],
+    ["7-zip|7zip|7 зип", "7-zip", "7-Zip", ""],
+    ["spotify app|спотифай", "spotify", "Spotify", "https://open.spotify.com"],
+    ["yandex music app|яндекс музыка", "яндекс музыка|yandex music", "Яндекс Музыка", "https://music.yandex.ru"]
   ];
 
   const norm = (s) => String(s || "").toLowerCase().replace(/ё/g, "е").replace(/[«»"'!?]/g, " ").replace(/\s+/g, " ").trim();
@@ -83,13 +124,14 @@
   const translit = (s) => norm(s).replace(/[а-я]/g, (c) => TR[c]);
 
 function domain(text) {
-  let t = norm(text).replace(/\s*(точка|dot)\s*/g, ".");
+  let t = norm(text).replace(/\s*(точка|dot|точк)\s*/g, ".").replace(/\s+(com|ком|кам)\b/g, ".com").replace(/\s+(ru|ру)\b/g, ".ru");
   t = t.replace(/\.(ком|com|кам|кум)(?![a-zа-я])/g, ".com").replace(/\.ру(?![a-zа-я])/g, ".ru").replace(/\.орг(?![a-zа-я])/g, ".org").replace(/\.нет(?![a-zа-я])/g, ".net").replace(/\.ио|\.ай ?о/g, ".io").replace(/\.аи|\.эй ?ай/g, ".ai");
   t = t.replace(/(^|[^a-zа-я])[гк][\s-]?ро[гк](?=\.)/, "$1грок").replace(/(^|[^a-zа-я])([a-zа-я])[\s-]([a-zа-я]{2,}\.)/, "$1$2$3").replace(/(чат|тик|дип|гит)[\s-](гпт|ток|сик|хаб)(?=\.)/, "$1$2");
     const m = t.match(/([a-zа-я0-9-]+)\.(com|ru|org|net|io|ai|dev|gg|tv|me|app|рф|ua|by|kz|co|xyz|pro|info|fm)(\/[^\s]*)?(?![a-zа-я])/);
     if (!m) return null;
-    for (const [re, url, name] of SITES) if (new RegExp("^(" + re + ")$").test(m[1])) return { url: m[3] ? url + m[3] : url, name };
-    return { url: "https://" + translit(m[1]) + "." + m[2] + (m[3] || ""), name: translit(m[1]) + "." + m[2] };
+    for (const [re, url, name] of SITES) if (new RegExp("^(" + re + ")$").test(m[1])) return { url: m[3] ? url.replace(/\/$/, "") + m[3] : url, name };
+    const host = translit(m[1]) + "." + m[2];
+    return { url: "https://" + host + (m[3] || ""), name: host };
   }
 
   const NUM = { один: 1, одну: 1, одна: 1, два: 2, две: 2, три: 3, четыре: 4, пять: 5, шесть: 6, семь: 7, восемь: 8, девять: 9, десять: 10, пятнадцать: 15, двадцать: 20, тридцать: 30, сорок: 40, пятьдесят: 50, шестьдесят: 60, семьдесят: 70, восемьдесят: 80, девяносто: 90, сто: 100, ноль: 0 };
@@ -107,7 +149,21 @@ function domain(text) {
     t = t.replace(/[,.!]+$/, "").replace(/(^|\s)(пожалуйста|плиз|будь добр|можешь|можешь ли ты|давай)(?=[\s,]|$)/g, " ").replace(/^[\s,]+|[\s,]+$/g, "").replace(/\s+/g, " ");
     if (!t) return null;
     if (/^(стоп|остановись|хватит|отмена|замолчи)$/.test(t)) return [{ do: "stop" }];
-    if (/( и | затем | потом | после этого )(нажми|напиши|введи|открой|найди|включи|кликни|напечатай|вставь|отправь|зайди|выбери|перейди|закрой)/.test(t)) return null;
+    if (/перевед\S*\s+(весь\s+|мой\s+)?экран|перевод\s+(всего\s+)?экрана|переведи\s+экран/.test(t)) return [{ do: "screenTranslate", to: /англ|english/.test(t) ? "en" : /русск/.test(t) ? "ru" : "" }];
+    if (/убери перевод|выключи перевод|верни экран|останови перевод/.test(t)) return [{ do: "screenTranslate", off: true }];
+    const pic = t.match(/^(?:нарисуй|сгенерируй картинку|создай картинку|сделай картинку|нарисуй мне)\s+(.+)/);
+    if (pic) return [{ do: "image", q: pic[1] }];
+    const vid = t.match(/^(?:сгенерируй видео|сделай видео|создай видео)\s+(.+)/);
+    if (vid) return [{ do: "video", q: vid[1] }];
+    if (/( и | затем | потом | после этого )/.test(t)) {
+      const parts = t.split(/\s+(?:и|затем|потом|после этого)\s+/).map((p) => p.trim()).filter(Boolean);
+      if (parts.length > 1 && parts.length <= 4) {
+        const steps = [];
+        for (const p of parts) { const s = parse(p, name); if (!s) { steps.length = 0; break; } steps.push(...s); }
+        if (steps.length) return steps;
+      }
+      if (/( и | затем | потом | после этого )(нажми|напиши|введи|открой|найди|включи|кликни|напечатай|вставь|отправь|зайди|выбери|перейди|закрой)/.test(t)) return null;
+    }
 
     const mouse = /(курсор|мыш[ьик]|мышкой|мышью|указател)/.test(t);
     const click = /(нажми|нажать|кликни|кликнуть|щелкни|щёлкни|тыкни|клик|тапни)/.test(t);
@@ -174,15 +230,15 @@ function domain(text) {
 
     if (mouse && !click && t.split(" ").length <= 8 && !/(переведи|наведи|перемести)/.test(t)) { const a = findApp(t); if (a) return [{ do: "app", name: a.name, via: true }]; }
     // Открытие приложений и сайтов
-    const open = /(открой|открыть|запусти|запустить|зайди|зайти|войди|войти|перейди|перейти|вруби)/.test(t);
+    const open = /(открой|открыть|запусти|запустить|зайди|зайти|войди|войти|перейди|перейти|вруби|включи|включить|покажи|показать)/.test(t);
     if (open) {
       const via = mouse;
       const d = domain(t);
       if (d) return [{ do: "url", url: d.url, name: d.name }];
-      const target = t.replace(/^.*?(открой|открыть|запусти|запустить|зайди|зайти|войди|войти|перейди|перейти|вруби)\s*/, "").replace(/^(мне |в |во |на |сайт |приложение |программу |приложении )+/g, "").replace(/\s*(с помощью|при помощи|через|используя)?\s*(курсор\S*|мыш\S*).*$/, "").trim();
-      if (target && target.split(" ").length <= 3) {
-        const a = findApp(target); if (a) return [{ do: "app", name: a.name, via }];
+      const target = t.replace(/^.*?(открой|открыть|запусти|запустить|зайди|зайти|войди|войти|перейди|перейти|вруби|включи|включить|покажи|показать)\s*/, "").replace(/^(мне |в |во |на |сайт |приложение |программу |приложении )+/g, "").replace(/\s*(с помощью|при помощи|через|используя)?\s*(курсор\S*|мыш\S*).*$/, "").trim();
+      if (target && target.split(" ").length <= 4) {
         const s = findSite(target); if (s) return [{ do: "url", url: s.url, name: s.name }];
+        const a = findApp(target); if (a) return [{ do: "app", name: a.name, via }];
       }
     }
 
@@ -204,8 +260,16 @@ function domain(text) {
     if (/кра[йю]|част|сторон|в самый|до упора|вверх экрана|вниз экрана|наверх/.test(t) || /(левую|правую|верхнюю|нижнюю)/.test(t)) return { at: dir };
     return { dir, px: num(t) || 200 };
   }
-  function findApp(q) { const t = norm(q); for (const [re, match, name, web] of APPS) if (word(re).test(t)) return { match, name, web }; return null; }
-  function findSite(q) { const t = norm(q); for (const [re, url, name] of SITES) if (word(re).test(t)) return { url, name }; return null; }
+  function findApp(q) {
+    const t = norm(q); let best = null, len = 0;
+    for (const [re, match, name, web] of APPS) { const m = t.match(word(re)); if (m && m[2].length > len) { best = { match, name, web }; len = m[2].length; } }
+    return best;
+  }
+  function findSite(q) {
+    const t = norm(q); let best = null, len = 0;
+    for (const [re, url, name] of SITES) { const m = t.match(word(re)); if (m && m[2].length > len) { best = { url, name }; len = m[2].length; } }
+    return best;
+  }
 
   /* ---------- данные ---------- */
   const WX = (c, day = 1) => {

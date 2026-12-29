@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Aether OS — скачать для Windows и Android</title>
+<title>Aether OS — скачать для Windows, Android и Android TV</title>
 <meta name="description" content="Динамический остров и голосовой ассистент Альтрон для Windows и Android." />
 <link rel="icon" href="renderer/icon.png" />
 <style>
@@ -31,9 +31,10 @@ footer{margin-top:40px}footer a{color:#c9ccff}
 <h1>Aether OS</h1>
 <p class="lead">Динамический остров, музыка, виджеты и голосовой ассистент Альтрон, который управляет компьютером.</p>
 <div class="dl">
-<a id="win" href="https://github.com/niknegrey2604-coder/aether-os/releases/latest/download/AetherOS-Setup.exe"><b>Скачать для Windows</b><span>Windows 10 и 11, 64-бит</span></a>
+<a id="win" href="https://github.com/niknegrey2604-coder/aether-os/releases/latest/download/AetherOS-Setup.exe"><b>Скачать для Windows</b><span>Установщик для Windows 10 и 11</span></a>
+<a id="pc" href="renderer/"><b>Открыть на ПК</b><span>Браузер на компьютере, без установки</span></a>
 <a id="and" href="https://github.com/niknegrey2604-coder/aether-os/releases/latest/download/AetherOS.apk"><b>Скачать для Android</b><span>APK, Android 8 и новее</span></a>
-<a id="web" href="renderer/"><b>Открыть в браузере</b><span>iPhone, Mac, Linux — без установки</span></a>
+<a id="tv" href="https://github.com/niknegrey2604-coder/aether-os/releases/latest/download/AetherOS.apk"><b>Скачать для Android TV</b><span>Тот же APK, запуск с пульта</span></a>
 </div>
 <img class="shot" src="site/preview.jpg" alt="Интерфейс Aether OS" />
 <div class="grid">
@@ -50,7 +51,7 @@ footer{margin-top:40px}footer a{color:#c9ccff}
 </footer>
 </main>
 <script>
-var ua=navigator.userAgent,id=/Android/i.test(ua)?"and":/Windows/i.test(ua)?"win":"web";document.getElementById(id).className="main";
+var ua=navigator.userAgent,id=/Android TV|BRAVIA|AFT|GoogleTV/i.test(ua)?"tv":/Android/i.test(ua)?"and":/Windows/i.test(ua)?"win":"pc";document.getElementById(id).className="main";
 </script>
 </body>
 </html>

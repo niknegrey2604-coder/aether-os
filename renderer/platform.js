@@ -19,7 +19,7 @@
     const copy = (t) => (A ? nat("copy", { text: t }) : navigator.clipboard.writeText(t));
     const paste = async () => (A ? nat("paste") : navigator.clipboard.readText());
     const H = {
-      init: () => ({ state: st, hasKey: !!localStorage.getItem("aether.key"), version: "2.0.0" }),
+      init: () => ({ state: st, hasKey: !!localStorage.getItem("aether.key"), version: "2.1.0" }),
       save: (p) => { const { clipboard, ...r } = p; st = { ...st, ...r, settings: { ...st.settings, ...r.settings } }; save(); },
       open, copy, paste,
       "clip:add": (text) => { const item = { id: Date.now(), type: "text", text, at: Date.now() }; st.clipboard = [item, ...st.clipboard.filter((c) => c.text !== text)].slice(0, 80); save(); return st.clipboard; },

@@ -80,10 +80,17 @@ while(($line=$in.ReadLine()) -ne $null){
       $st=A ($f.OpenAsync('Read')) ([Windows.Storage.Streams.IRandomAccessStream])
       $dec=A ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($st)) ([Windows.Graphics.Imaging.BitmapDecoder])
       $bmp=A ($dec.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
-      $lang=New-Object Windows.Globalization.Language 'ru'
-      $eng= if([Windows.Media.Ocr.OcrEngine]::IsLanguageSupported($lang)){[Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang)}else{[Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()}
-      $res=A ($eng.RecognizeAsync($bmp)) ([Windows.Media.Ocr.OcrResult])
-      $r=@(foreach($l in $res.Lines){ $ws=@($l.Words); $a=$ws[0].BoundingRect; $b=$ws[-1].BoundingRect; @{n=$l.Text;t='Ocr';x=[int](($a.X+$b.X+$b.Width)/2);y=[int]($a.Y+$a.Height/2)} })
+      $lines=@()
+      foreach($code in @('ru','en-US')){
+        $lang=New-Object Windows.Globalization.Language $code
+        if(-not [Windows.Media.Ocr.OcrEngine]::IsLanguageSupported($lang)){ continue }
+        $eng=[Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang)
+        if(-not $eng){ continue }
+        $res=A ($eng.RecognizeAsync($bmp)) ([Windows.Media.Ocr.OcrResult])
+        foreach($l in $res.Lines){ $ws=@($l.Words); if(-not $ws.Count){ continue }; $a=$ws[0].BoundingRect; $b=$ws[-1].BoundingRect; $x0=[int]$a.X; $y0=[int]$a.Y; $x1=[int]($b.X+$b.Width); $y1=[int]([Math]::Max($a.Y+$a.Height,$b.Y+$b.Height)); $lines += @{n=$l.Text;t='Ocr';x=[int](($x0+$x1)/2);y=[int](($y0+$y1)/2);x0=$x0;y0=$y0;w=[Math]::Max(8,$x1-$x0);h=[Math]::Max(8,$y1-$y0)} }
+      }
+      if(-not $lines.Count){ $eng=[Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages(); $res=A ($eng.RecognizeAsync($bmp)) ([Windows.Media.Ocr.OcrResult]); foreach($l in $res.Lines){ $ws=@($l.Words); $a=$ws[0].BoundingRect; $b=$ws[-1].BoundingRect; $lines += @{n=$l.Text;t='Ocr';x=[int](($a.X+$b.X+$b.Width)/2);y=[int]($a.Y+$a.Height/2);x0=[int]$a.X;y0=[int]$a.Y;w=40;h=16} } }
+      $r=@($lines | Sort-Object { $_.y0 }, { $_.x0 })
       $st.Dispose() }
     'apps' { $r=@(Get-StartApps | % { @{n=$_.Name;id=$_.AppID} }) }
   } } catch { $e=$_.Exception.Message }

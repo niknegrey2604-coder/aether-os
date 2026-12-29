@@ -31,6 +31,9 @@ const DEF = { v: 2, clipboard: [], shelf: [], notes: "", todos: [], widgets: {},
 function loadState() {
   let s = {};
   try { s = JSON.parse(fs.readFileSync(STORE, "utf8")); } catch {}
+  if (s.settings && s.settings.city === "Лос-Анджелес") {
+    s.settings.city = "Москва"; s.settings.lat = 55.7558; s.settings.lon = 37.6173; s.settings.located = true; s.settings.cityFixed = true;
+  }
   if (s.v !== 2) {
     const o = s.settings || {};
     s = { notes: s.notes || "", todos: s.todos || [], clipboard: (s.clipboard || []).filter((c) => c.type === "text").slice(0, 50), settings: o.city ? { city: o.city, lat: o.lat, lon: o.lon } : {} };
@@ -140,6 +143,15 @@ function saveShot(img) {
   fs.writeFileSync(file, img.toPNG()); clipboard.writeImage(img); return file;
 }
 async function screenshot() { const f = await grab({ png: true }); const img = nativeImage.createFromPath(f); fs.unlink(f, () => {}); return saveShot(img); }
+async function makeVideo(q) {
+  const url = state.settings.videoUrl;
+  if (!url) return { error: "no video model" };
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...(state.settings.apiKey ? { Authorization: "Bearer " + state.settings.apiKey } : {}) }, body: JSON.stringify({ prompt: q, model: state.settings.videoModel || undefined }), signal: AbortSignal.timeout(120000) });
+  if (!r.ok) return { error: "HTTP " + r.status };
+  const d = await r.json().catch(() => ({}));
+  const out = d.url || d.video || (d.data && d.data[0] && (d.data[0].url || d.data[0].video));
+  return out ? { url: out } : { error: "empty" };
+}
 function power(a) {
   const sd = (args) => new Promise((r) => execFile("shutdown.exe", args, { windowsHide: true }, () => r(true)));
   if (a === "lock") return sys.call("lock");
@@ -283,6 +295,15 @@ const H = {
   "asr:load": async () => { speech.warm((VOICES[state.settings.voice] || VOICES.altron)[0]); await speech.load(MODEL); return true; },
   "asr": ({ samples, rate }) => speech.recognize(MODEL, samples, rate),
   "tts": async (text) => { const [v, o] = VOICES[state.settings.voice] || VOICES.altron; try { const b = await speech.synth(text, v, o); return b ? new Uint8Array(b) : null; } catch (e) { logLine("tts " + e.message); return null; } },
+  "tts:warm": () => { speech.warm((VOICES[state.settings.voice] || VOICES.altron)[0]); return true; },
+  "screenocr": async () => {
+    const f = await grab({ png: true });
+    try {
+      const img = nativeImage.createFromPath(f), size = img.getSize();
+      const lines = await ocrFile(f);
+      return { w: size.width, h: size.height, scale: screen.getPrimaryDisplay().scaleFactor, png: fs.readFileSync(f).toString("base64"), lines };
+    } finally { fs.unlink(f, () => {}); }
+  },
   "dictate": async (text) => { await sys.call("win", { op: "focus" }); await sys.call("reset"); await sys.call("type", { text }, 60000); },
   "studio": async () => { const a = (await getApps()).find((x) => /voicestudio/i.test(x.n)); if (a) { launch(a); return true; } await open("https://github.com/debpalash/VoiceStudio/releases/latest"); return false; },
   "backup": async () => { const r = await dialog.showSaveDialog({ defaultPath: "aether-backup.json" }); if (r.canceled) return false; const { secret, clipboard: c, ...rest } = state; fs.writeFileSync(r.filePath, JSON.stringify(rest, null, 2)); return true; },
@@ -297,12 +318,14 @@ app.whenReady().then(() => {
   app.setAppUserModelId("os.aether.desktop");
   state = loadState();
   speech.cache(path.join(DATA, "tts"));
+  speech.warm((VOICES[state.settings.voice] || VOICES.altron)[0]);
   lastHash = clipboard.readText();
   sys = native.helper((ev) => { if (ev === "clip") onClip(); }, logLine);
   media = native.media(() => {});
   agent = createAgent({
     sys, chat, cfg, screenCfg, settings: () => state.settings, ocr, findApp, launch, open, youtube, screenshot, power, confirm, media: mediaCmd,
-    ui: async (type, data) => { if (type === "away") { if (!away) { away = true; setIgnore(true); send("agent", { type }); await sleep(250); } return; } send("agent", { type, data }); }
+    ui: async (type, data) => { if (type === "away") { if (!away) { away = true; setIgnore(true); send("agent", { type }); await sleep(250); } return; } send("agent", { type, data }); },
+    video: (q) => makeVideo(q)
   });
 
   session.defaultSession.setPermissionRequestHandler((_w, p, cb) => cb(["media", "clipboard-sanitized-write", "notifications"].includes(p)));

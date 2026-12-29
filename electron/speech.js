@@ -46,7 +46,14 @@ async function warm(voice) {
   tts = t; ttsVoice = voice;
 }
 let tchain = Promise.resolve();
-function synth(text, voice, opts) { const j = tchain.then(() => synth1(text, voice, opts)); tchain = j.catch(() => {}); return j; }
+function synth(text, voice, opts) {
+  const j = tchain.then(() => Promise.race([
+    synth1(text, voice, opts),
+    new Promise((_, rej) => setTimeout(() => rej(new Error("tts slow")), 4500))
+  ]));
+  tchain = j.catch(() => {});
+  return j;
+}
 async function synth1(text, voice = "ru-RU-DmitryNeural", opts = {}) {
   const clean = String(text).replace(/[*#_`~>|<]/g, " ").replace(/&/g, " и ").replace(/https?:\/\/\S+/g, "ссылка").replace(/\s+/g, " ").trim().slice(0, 600);
   if (!clean) return null;
