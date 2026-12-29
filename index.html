@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Aether OS — скачать</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; font-family: "Segoe UI", sans-serif; color: #f5f5f7;
+      background: radial-gradient(circle at top, #243044, #09090b 55%);
+    }
+    main { max-width: 920px; margin: 0 auto; padding: 48px 20px 80px; }
+    .pill {
+      width: 280px; margin: 0 auto 28px; height: 52px; border-radius: 26px; background: #111114;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+    h1 { text-align: center; font-size: 48px; margin: 0 0 8px; }
+    .lead { text-align: center; color: #c4c4cc; margin-bottom: 28px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    a.card, .card {
+      display: block; text-decoration: none; color: inherit; background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.1); border-radius: 20px; padding: 18px;
+      backdrop-filter: blur(18px);
+    }
+    a.card:hover { background: rgba(255,255,255,.12); }
+    .card b { display: block; font-size: 20px; margin-bottom: 6px; }
+    .muted { color: #a1a1aa; font-size: 14px; line-height: 1.45; }
+    .note { margin-top: 22px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="pill"><span>◉ ◉</span><b>Aether</b><span>−1°</span></div>
+    <h1>Aether OS</h1>
+    <p class="lead">Остров, музыка, буфер обмена, T9 и Альтрон. Скачайте сборку и запустите её на Windows.</p>
+    <div class="grid">
+      <a class="card" href="https://github.com/niknegrey2604-coder/aether-os/releases/download/v1.0.0/AetherOS-Setup-1.0.0.exe">
+        <b>Windows</b>
+        <span class="muted">Установщик AetherOS-Setup-1.0.0.exe</span>
+      </a>
+      <a class="card" href="https://github.com/niknegrey2604-coder/aether-os/releases/download/v1.0.0/AetherOS-Portable-1.0.0.exe">
+        <b>Windows portable</b>
+        <span class="muted">Запуск без установки</span>
+      </a>
+      <a class="card" href="https://github.com/niknegrey2604-coder/aether-os/releases/latest">
+        <b>GitHub</b>
+        <span class="muted">Страница релиза и кнопка скачивания</span>
+      </a>
+      <a class="card" href="https://github.com/debpalash/VoiceStudio/releases/download/v0.6.3/VoiceStudio-0.6.3-win-x64.exe">
+        <b>VoiceStudio</b>
+        <span class="muted">Официальный установщик студии 0.6.3 для Windows</span>
+      </a>
+    </div>
+    <p class="muted note">Сборка не подписана сертификатом, поэтому Windows может показать SmartScreen. Нажмите «Подробнее» → «Выполнить в любом случае». Linux, macOS и Android в этом релизе не собраны: на этом компьютере получилась рабочая Windows-версия.</p>
+  </main>
+</body>
+</html>

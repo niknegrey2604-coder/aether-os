@@ -1,0 +1,53 @@
+{
+  "name": "aether-os",
+  "version": "1.0.0",
+  "description": "Aether OS — динамический остров, музыка, буфер, T9, Альтрон и голосовая студия",
+  "main": "electron/main.js",
+  "author": "Aether OS",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "build": "electron-builder --win nsis portable --x64",
+    "build:linux": "electron-builder --linux AppImage --x64"
+  },
+  "build": {
+    "appId": "os.aether.desktop",
+    "productName": "Aether OS",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "renderer/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Aether OS",
+      "artifactName": "AetherOS-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "AetherOS-Portable-${version}.exe"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Utility",
+      "artifactName": "AetherOS-${version}-${arch}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12"
+  }
+}
